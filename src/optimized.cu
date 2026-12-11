@@ -111,7 +111,7 @@ __global__ void correlate_mult_opt(
     est[row * width + col] *= sum;
 }
 
-double run_optimized(const Array2D& in, const Array2D& psf, const double* ref, int iters, bool bench_kernel)
+void run_optimized(const Array2D& in, const Array2D& psf, const double* ref, int iters)
 {
     const size_t n = in.pixels.size();
     const size_t k = psf.pixels.size();
@@ -134,8 +134,6 @@ double run_optimized(const Array2D& in, const Array2D& psf, const double* ref, i
         printf("[ERROR] PSF radius exceeds the image dimensions!\n");
         return -1;
     }
-
-    auto start = std::chrono::steady_clock::now();
 
     const size_t img_size = n * sizeof(float);
     const size_t psf_size = k * sizeof(float);
@@ -226,15 +224,7 @@ double run_optimized(const Array2D& in, const Array2D& psf, const double* ref, i
     CUDA_CHECK(cudaFree(est_d));
     CUDA_CHECK(cudaFree(scratch_d));
 
-    auto end = std::chrono::steady_clock::now();
-
-    double elapsed_ms =
-        std::chrono::duration<double, std::milli>(end - start).count();
-
-    double relerr = verify_rl(got.data(), ref, n);
-
-    const char* result = relerr < MAX_TOL ? "PASSED" : "FAILED";
-    printf("[DEBUG] VERIFY OPTIMIZED %s | diff: %e, tol: %e\n", result, relerr, MAX_TOL);
+    print_verify_result(verify_rl(got.data(), ref, n), "OPTIMIZED");
 
     return elapsed_ms;
 }

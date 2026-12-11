@@ -26,8 +26,10 @@ struct BenchResult {
     bool passed = false;
 };
 
-double run_baseline(const Array2D& in, const Array2D& psf, const double* ref, int iters, bool bench_kernel);
-double run_optimized(const Array2D& in, const Array2D& psf, const double* ref, int iters, bool bench_kernel);
+void print_verify_result(double relerr, const char* module);
+
+double run_baseline(const Array2D& in, const Array2D& psf, const double* ref, int iters);
+double run_optimized(const Array2D& in, const Array2D& psf, const double* ref, int iters);
 
 void richardson_lucy_deconv_cpu(
     const double* __restrict__ image,

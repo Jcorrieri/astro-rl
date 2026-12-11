@@ -1,5 +1,4 @@
 #include <cuda_runtime.h>
-#include <chrono>
 #include "common.h"
 #include "common.cuh"
 #include "benchmark.cuh"
@@ -57,12 +56,10 @@ __global__ void correlate_mult_base(
     est[row * width + col] *= sum;
 }
 
-double run_baseline(const Array2D& in, const Array2D& psf, const double* ref, int iters, bool bench_gpu)
+void run_baseline(const Array2D& in, const Array2D& psf, const double* ref, int iters)
 {
     const size_t n = in.pixels.size();
     const size_t k = psf.pixels.size();
-
-    auto start = std::chrono::steady_clock::now();
 
     size_t img_bytes = n * sizeof(float);
     size_t psf_bytes = k * sizeof(float);
@@ -125,15 +122,7 @@ double run_baseline(const Array2D& in, const Array2D& psf, const double* ref, in
     CUDA_CHECK(cudaFree(psf_d)); 
     CUDA_CHECK(cudaFree(scratch_d)); 
 
-    auto end = std::chrono::steady_clock::now();
-
-    double elapsed_ms =
-        std::chrono::duration<double, std::milli>(end - start).count();
-
-    double relerr = verify_rl(got.data(), ref, n);
-
-    const char* result = relerr < MAX_TOL ? "PASSED" : "FAILED";
-    printf("[DEBUG] VERIFY BASELINE %s | diff: %e, tol: %e\n", result, relerr, MAX_TOL);
+    print_verify_result(verify_rl(got.data(), ref, n), "BASELINE");
 
     return elapsed_ms;
 }
