@@ -1,0 +1,36 @@
+========= COMPUTE-SANITIZER
+[INFO] Parameters:
+	Image Size: (1023, 646), PSF size: (15, 15), Iters: 1
+[INFO] Baseline kernel:
+
+========== BENCHMARK RESULTS ==========
+  RL iterations:    1
+  Warmup runs:      5
+  Benchmark runs:   10
+---------------------------------------
+  Metric      Total (ms) Per iter (ms)
+---------------------------------------
+  Min           192.8069     192.8069
+  Max           197.2245     197.2245
+  Mean          195.7780     195.7780
+  Median        196.0533     196.0533
+=======================================
+
+[DEBUG] VERIFY BASELINE PASSED | diff: 2.569097e-07, tol: 1.000000e-04
+[INFO] Optimized kernel:
+
+========== BENCHMARK RESULTS ==========
+  RL iterations:    1
+  Warmup runs:      5
+  Benchmark runs:   10
+---------------------------------------
+  Metric      Total (ms) Per iter (ms)
+---------------------------------------
+  Min            26.7172      26.7172
+  Max            26.8820      26.8820
+  Mean           26.8003      26.8003
+  Median         26.7913      26.7913
+=======================================
+
+[DEBUG] VERIFY OPTIMIZED PASSED | diff: 2.569097e-07, tol: 1.000000e-04
+========= ERROR SUMMARY: 0 errors

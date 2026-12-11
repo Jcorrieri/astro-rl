@@ -1,0 +1,43 @@
+[1730779] rl_deconv@127.0.0.1
+  forward_conv_divide_opt(const float *, const float *, float *, int, int, int, int) (15, 57, 1)x(32, 8, 1), Context 1, Stream 7, Device 0, CC 8.9
+    Section: GPU Speed Of Light Throughput
+    ----------------------- ----------- ------------
+    Metric Name             Metric Unit Metric Value
+    ----------------------- ----------- ------------
+    DRAM Frequency                  Ghz         6.24
+    SM Frequency                    Ghz         1.91
+    Elapsed Cycles                cycle        69046
+    Memory Throughput                 %        81.91
+    DRAM Throughput                   %        19.34
+    Duration                         us           36
+    L1/TEX Cache Throughput           %        87.53
+    L2 Cache Throughput               %         6.19
+    SM Active Cycles              cycle     63756.10
+    Compute (SM) Throughput           %        81.91
+    ----------------------- ----------- ------------
+
+    INF   This workload is utilizing greater than 80.0% of the available compute or memory performance of this device.  
+          To further improve performance, work will likely need to be shifted from the most utilized to another unit.   
+          Start by analyzing workloads in the Compute Workload Analysis section.                                        
+
+  correlate_mult_opt(const float *, float *, int, int, int, int) (15, 57, 1)x(32, 8, 1), Context 1, Stream 7, Device 0, CC 8.9
+    Section: GPU Speed Of Light Throughput
+    ----------------------- ----------- ------------
+    Metric Name             Metric Unit Metric Value
+    ----------------------- ----------- ------------
+    DRAM Frequency                  Ghz         6.23
+    SM Frequency                    Ghz         1.88
+    Elapsed Cycles                cycle        68853
+    Memory Throughput                 %        81.47
+    DRAM Throughput                   %        18.97
+    Duration                         us        36.38
+    L1/TEX Cache Throughput           %        87.10
+    L2 Cache Throughput               %         9.89
+    SM Active Cycles              cycle     64066.48
+    Compute (SM) Throughput           %        81.47
+    ----------------------- ----------- ------------
+
+    INF   This workload is utilizing greater than 80.0% of the available compute or memory performance of this device.  
+          To further improve performance, work will likely need to be shifted from the most utilized to another unit.   
+          Start by analyzing workloads in the Compute Workload Analysis section.                                        
+

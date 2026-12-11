@@ -1,0 +1,110 @@
+=== IMAGE 1===
+
+[INFO] Parameters:
+	Image Size: (450, 450), PSF size: (15, 15), Iters: 100
+[INFO] Baseline kernel:
+
+========== BENCHMARK RESULTS ==========
+  RL iterations:    100
+  Warmup runs:      5
+  Benchmark runs:   10
+---------------------------------------
+  Metric      Total (ms) Per iter (ms)
+---------------------------------------
+  Min            19.4499       0.1945
+  Max            19.4540       0.1945
+  Mean           19.4522       0.1945
+  Median         19.4524       0.1945
+=======================================
+
+[DEBUG] VERIFY BASELINE PASSED | diff: 5.211655e-06, tol: 1.000000e-04
+[INFO] Optimized kernel:
+
+========== BENCHMARK RESULTS ==========
+  RL iterations:    100
+  Warmup runs:      5
+  Benchmark runs:   10
+---------------------------------------
+  Metric      Total (ms) Per iter (ms)
+---------------------------------------
+  Min             8.6180       0.0862
+  Max             8.7060       0.0871
+  Mean            8.6871       0.0869
+  Median          8.7045       0.0870
+=======================================
+
+[DEBUG] VERIFY OPTIMIZED PASSED | diff: 5.211655e-06, tol: 1.000000e-04
+
+=== IMAGE 2 ===
+
+[INFO] Parameters:
+	Image Size: (1023, 646), PSF size: (15, 15), Iters: 100
+[INFO] Baseline kernel:
+
+========== BENCHMARK RESULTS ==========
+  RL iterations:    100
+  Warmup runs:      5
+  Benchmark runs:   10
+---------------------------------------
+  Metric      Total (ms) Per iter (ms)
+---------------------------------------
+  Min            59.2048       0.5920
+  Max            61.7605       0.6176
+  Mean           59.5836       0.5958
+  Median         59.2246       0.5922
+=======================================
+
+[DEBUG] VERIFY BASELINE PASSED | diff: 5.114431e-06, tol: 1.000000e-04
+[INFO] Optimized kernel:
+
+========== BENCHMARK RESULTS ==========
+  RL iterations:    100
+  Warmup runs:      5
+  Benchmark runs:   10
+---------------------------------------
+  Metric      Total (ms) Per iter (ms)
+---------------------------------------
+  Min            26.3977       0.2640
+  Max            26.9230       0.2692
+  Mean           26.8361       0.2684
+  Median         26.9143       0.2691
+=======================================
+
+[DEBUG] VERIFY OPTIMIZED PASSED | diff: 5.114431e-06, tol: 1.000000e-04
+
+=== Image 3 ===
+
+[INFO] Parameters:
+	Image Size: (735, 750), PSF size: (15, 15), Iters: 100
+[INFO] Baseline kernel:
+
+========== BENCHMARK RESULTS ==========
+  RL iterations:    100
+  Warmup runs:      5
+  Benchmark runs:   10
+---------------------------------------
+  Metric      Total (ms) Per iter (ms)
+---------------------------------------
+  Min            49.6538       0.4965
+  Max            50.0634       0.5006
+  Mean           49.7754       0.4978
+  Median         49.6640       0.4966
+=======================================
+
+[DEBUG] VERIFY BASELINE PASSED | diff: 6.532380e-06, tol: 1.000000e-04
+[INFO] Optimized kernel:
+
+========== BENCHMARK RESULTS ==========
+  RL iterations:    100
+  Warmup runs:      5
+  Benchmark runs:   10
+---------------------------------------
+  Metric      Total (ms) Per iter (ms)
+---------------------------------------
+  Min            22.4410       0.2244
+  Max            22.6693       0.2267
+  Mean           22.6110       0.2261
+  Median         22.6647       0.2266
+=======================================
+
+[DEBUG] VERIFY OPTIMIZED PASSED | diff: 6.532380e-06, tol: 1.000000e-04
