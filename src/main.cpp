@@ -55,16 +55,16 @@ bool run_unit_test(
     double relerr = verify_rl<double>(out, unit_ref.pixels.data(), width * height);
 
     print_verify_result(relerr, "UNIT");
-    const char* result = relerr < MAX_TOL ? "PASSED" : "FAILED";
-    printf("[DEBUG] VERIFY UNIT %s | diff: %f, tol: %f\n", result, relerr, MAX_TOL);
 
     return relerr < MAX_TOL;
 }
 
+void print_help() {};
+
 int main(int argc, char** argv)
 {
     if (argc < 3) {
-        fprintf(stderr, "Usage: %s input.pgm kernel.psf --iters <iters> --unit <ref.pgm>\n", argv[0]);
+        fprintf(stderr, "Usage: %s input.pgm kernel.psf --iters <iters>\n", argv[0]);
         return 1;
     }
 
@@ -76,7 +76,7 @@ int main(int argc, char** argv)
     if (!validate_psf(psf, width, height)) return 1;
 
     int iters = 30;
-    bool unit = false; 
+    bool unit{}, benchmark{}; 
     std::string unit_path;
 
     for (int i = 0; i < argc; i++) {
@@ -85,6 +85,8 @@ int main(int argc, char** argv)
         } else if (strcmp(argv[i], "--unit") == 0) {
             unit = true;
             unit_path = argv[++i];
+        } else if (strcmp(argv[i], "--benchmark") == 0) {
+            benchmark = true;
         }
     }
 
@@ -110,10 +112,15 @@ int main(int argc, char** argv)
 
     printf("[INFO] Baseline kernel:\n");
 
-    double base_elapsed_ms = run_baseline(image, psf, ref.data(), iters);
+    run_baseline(image, psf, ref.data(), iters);
     
     printf("[INFO] Optimized kernel:\n");
-    double opt_elapsed_ms = run_optimized(image, psf, ref.data(), iters);
+
+    run_optimized(image, psf, ref.data(), iters);
+
+    // Regular execution -- launch kernel, compute results, print output
+    // --benchmark benchmark against GPU and CPU with verification
+    // --unit verify the CPU implementation
 
     // NOTE: Still saves CPU image
 

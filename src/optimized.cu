@@ -1,7 +1,6 @@
 #include <cuda_runtime.h>
 #include <cstdio>
 #include <vector>
-#include <chrono>
 #include "common.h"
 #include "common.cuh"
 #include "benchmark.cuh"
@@ -119,20 +118,20 @@ void run_optimized(const Array2D& in, const Array2D& psf, const double* ref, int
     if (in.w <= 0 || in.h <= 0 || psf.w <= 0 || psf.h <= 0)
     {
         printf("[ERROR] Image and PSF dimensions must be positive!\n");
-        return -1;
+        return;
     }
 
     if (k > MAX_PSF_ELEMS)
     {
         printf("[ERROR] PSF too large for constant memory!\n");
-        return -1;
+        return;
     }
 
     // remap_reflect() only supports a single reflection per side.
     if (psf.w / 2 > in.w || psf.h / 2 > in.h)
     {
         printf("[ERROR] PSF radius exceeds the image dimensions!\n");
-        return -1;
+        return;
     }
 
     const size_t img_size = n * sizeof(float);
@@ -161,7 +160,7 @@ void run_optimized(const Array2D& in, const Array2D& psf, const double* ref, int
     {
         printf("[ERROR]: Tile needs %zu bytes of shared memory; limit is %d\n",
                shared_bytes, max_shared_bytes);
-        return -1;
+        return;
     }
 
     std::vector<float> got(n);
@@ -204,18 +203,14 @@ void run_optimized(const Array2D& in, const Array2D& psf, const double* ref, int
         }
     };
 
-    if (bench_kernel) {
-        BenchResult bench = benchmark_gpu(
-            [&] {   // reset: restore the starting estimate (not timed)
-                CUDA_CHECK(cudaMemcpy(est_d, obs_d, img_size, cudaMemcpyDeviceToDevice));
-            },
-            [&] {   // time the RL iteration loop
-                compute();
-            });
-        print_bench_result(bench, iters);
-    } else {
-        compute();
-    }
+    BenchResult bench = benchmark_gpu(
+        [&] {   // reset: restore the starting estimate (not timed)
+            CUDA_CHECK(cudaMemcpy(est_d, obs_d, img_size, cudaMemcpyDeviceToDevice));
+        },
+        [&] {   // time the RL iteration loop
+            compute();
+        });
+    print_bench_result(bench, iters);
 
     CUDA_CHECK(cudaDeviceSynchronize());
     CUDA_CHECK(cudaMemcpy(got.data(), est_d, img_size, cudaMemcpyDeviceToHost));
@@ -225,6 +220,4 @@ void run_optimized(const Array2D& in, const Array2D& psf, const double* ref, int
     CUDA_CHECK(cudaFree(scratch_d));
 
     print_verify_result(verify_rl(got.data(), ref, n), "OPTIMIZED");
-
-    return elapsed_ms;
 }

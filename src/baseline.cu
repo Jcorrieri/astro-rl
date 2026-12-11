@@ -101,18 +101,14 @@ void run_baseline(const Array2D& in, const Array2D& psf, const double* ref, int 
         }
     };
 
-    if (bench_gpu) {
-        BenchResult bench = benchmark_gpu(
-            [&] {
-                CUDA_CHECK(cudaMemcpy(est_d, obs_d, img_bytes, cudaMemcpyDeviceToDevice));
-            },
-            [&] {   // time the RL iteration loop
-                compute();
-            });
-        print_bench_result(bench, iters);
-    } else {
-        compute();
-    }
+    BenchResult bench = benchmark_gpu(
+        [&] {
+            CUDA_CHECK(cudaMemcpy(est_d, obs_d, img_bytes, cudaMemcpyDeviceToDevice));
+        },
+        [&] {   // time the RL iteration loop
+            compute();
+        });
+    print_bench_result(bench, iters);
 
     CUDA_CHECK(cudaDeviceSynchronize());
     CUDA_CHECK(cudaMemcpy(got.data(), est_d, img_bytes, cudaMemcpyDeviceToHost));
@@ -123,6 +119,4 @@ void run_baseline(const Array2D& in, const Array2D& psf, const double* ref, int 
     CUDA_CHECK(cudaFree(scratch_d)); 
 
     print_verify_result(verify_rl(got.data(), ref, n), "BASELINE");
-
-    return elapsed_ms;
 }
