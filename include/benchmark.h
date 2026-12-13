@@ -1,9 +1,21 @@
-#ifndef CUDA_IMG_PROC_BENCHMARK_CUH
-#define CUDA_IMG_PROC_BENCHMARK_CUH
+#ifndef CUDA_IMG_PROC_BENCHMARK_H
+#define CUDA_IMG_PROC_BENCHMARK_H
 
 #include <algorithm>
-#include "common.h"
-#include "common.cuh"
+#include <vector>
+#include "cuda_runtime_api.h"
+#include "cuda_check.h"
+
+#define BENCHMARK_RUNS 10
+#define WARMUP_RUNS 5
+
+struct BenchResult {
+    float min_ms = 0.0f;
+    float max_ms = 0.0f;
+    float avg_ms = 0.0f;
+    float median_ms = 0.0f;
+    bool passed = false;
+};
 
 struct GpuTimer {
     cudaEvent_t start, end;
@@ -19,8 +31,6 @@ struct GpuTimer {
     }
 };
 
-void print_bench_result(const BenchResult& res, int iters);
-
 template <typename ResetFn, typename RunFn>
 BenchResult benchmark_gpu(ResetFn reset, RunFn run_iters)
 {
@@ -28,8 +38,7 @@ BenchResult benchmark_gpu(ResetFn reset, RunFn run_iters)
     static_assert(WARMUP_RUNS >= 0);
 
     // Untimed warmup runs.
-    for (int r = 0; r < WARMUP_RUNS; ++r)
-    {
+    for (int r = 0; r < WARMUP_RUNS; ++r) {
         reset();
         run_iters();
         CUDA_CHECK(cudaDeviceSynchronize());
@@ -44,8 +53,7 @@ BenchResult benchmark_gpu(ResetFn reset, RunFn run_iters)
     float total = 0.0f;
 
     // Timed benchmark runs.
-    for (int r = 0; r < BENCHMARK_RUNS; ++r)
-    {
+    for (int r = 0; r < BENCHMARK_RUNS; ++r) {
         reset();
 
         timer.start_timer();

@@ -1,7 +1,6 @@
 #include <algorithm>
 #include <vector>
-#include "common.h"
-#include "common.cuh"
+#include "convolve.h"
 
 void convolve_2d_cpu(
     const double* __restrict__ in,

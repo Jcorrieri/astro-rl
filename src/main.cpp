@@ -6,21 +6,23 @@
 #include <string>
 #include <vector>
 #include "common.h"
+#include "benchmark.h"
+#include "context.h"
 
-void print_bench_result(const BenchResult& res, int iters)
+void print_bench_result(const BenchResult& base, const BenchResult& opt, int iters)
 {
     printf("\n");
     printf("========== BENCHMARK RESULTS ==========\n");
     printf("  RL iterations:    %d\n", iters);
     printf("  Warmup runs:      %d\n", WARMUP_RUNS);
     printf("  Benchmark runs:   %d\n", BENCHMARK_RUNS);
-    printf("---------------------------------------\n");
-    printf("  %-10s %11s %12s\n", "Metric", "Total (ms)", "Per iter (ms)");
-    printf("---------------------------------------\n");
-    printf("  %-10s %11.4f %12.4f\n", "Min", res.min_ms, res.min_ms / iters);
-    printf("  %-10s %11.4f %12.4f\n", "Max", res.max_ms, res.max_ms / iters);
-    printf("  %-10s %11.4f %12.4f\n", "Mean", res.avg_ms, res.avg_ms / iters);
-    printf("  %-10s %11.4f %12.4f\n", "Median", res.median_ms, res.median_ms / iters);
+    // printf("---------------------------------------\n");
+    // printf("  %-10s %11s %12s\n", "Metric", "Total (ms)", "Per iter (ms)");
+    // printf("---------------------------------------\n");
+    // printf("  %-10s %11.4f %12.4f\n", "Min", res.min_ms, res.min_ms / iters);
+    // printf("  %-10s %11.4f %12.4f\n", "Max", res.max_ms, res.max_ms / iters);
+    // printf("  %-10s %11.4f %12.4f\n", "Mean", res.avg_ms, res.avg_ms / iters);
+    // printf("  %-10s %11.4f %12.4f\n", "Median", res.median_ms, res.median_ms / iters);
     printf("=======================================\n\n");
 }
 
@@ -41,7 +43,7 @@ bool validate_psf(Array2D& psf, int width, int height)
 
 bool run_unit_test(
     const std::string& unit_path, 
-    const double* out,
+    const double* cpu_out,
     int width, 
     int height
 ) {
@@ -52,14 +54,42 @@ bool run_unit_test(
         return false;
     }
 
-    double relerr = verify_rl<double>(out, unit_ref.pixels.data(), width * height);
-
+    double relerr = verify_rl<double>(cpu_out, unit_ref.pixels.data(), width * height);
     print_verify_result(relerr, "UNIT");
-
     return relerr < MAX_TOL;
 }
 
 void print_help() {};
+
+void run_benchmark(const Array2D& image, const Array2D& psf, const double* ref, int iters)
+{
+    const size_t n = image.pixels.size();
+    std::vector<float> out(n);
+
+    BenchResult baseBench;
+    {
+        BaselineRLContext ctx{image, psf};
+        baseBench = benchmark_gpu(
+            [&] { ctx.reset(); },
+            [&] { ctx.run(iters); }
+        );
+        ctx.resultToHost(out.data());
+    }
+    print_verify_result(verify_rl<float>(out.data(), ref, n), "BASELINE");
+
+    BenchResult optBench;
+    {
+        OptimizedRLContext ctx{image, psf}; 
+        optBench = benchmark_gpu(
+            [&] { ctx.reset(); },
+            [&] { ctx.run(iters); }
+        );
+        ctx.resultToHost(out.data());
+    }
+    print_verify_result(verify_rl<float>(out.data(), ref, n), "OPTIMIZED");
+
+    print_bench_result(baseBench, optBench, iters);
+}
 
 int main(int argc, char** argv)
 {
@@ -90,33 +120,29 @@ int main(int argc, char** argv)
         }
     }
 
-    std::vector<double> ref(std::size_t(width) * height);
-
     printf("[INFO] Parameters:\n\tImage Size: (%d, %d), PSF size: (%d, %d), Iters: %d\n", 
            width, height, psf.w, psf.h, iters);
 
-    richardson_lucy_deconv_cpu(
-        image.pixels.data(), 
-        psf.pixels.data(), 
-        psf.pixels.data(), // TODO: Add explicit flip fn
-        ref.data(), 
-        width,
-        height,
-        psf.w,
-        psf.h,
-        iters
-    );
+    if (unit || benchmark) {
+        std::vector<double> ref(std::size_t(image.w) * image.h);
 
-    if (unit)
-        if (!run_unit_test(unit_path, ref.data(), width, height)) return 1;
+        richardson_lucy_deconv_cpu(
+            image.pixels.data(), 
+            psf.pixels.data(), 
+            psf.pixels.data(), // TODO: Add explicit flip fn
+            ref.data(), 
+            image.w,
+            image.h,
+            psf.w,
+            psf.h,
+            iters
+        );
 
-    printf("[INFO] Baseline kernel:\n");
-
-    run_baseline(image, psf, ref.data(), iters);
-    
-    printf("[INFO] Optimized kernel:\n");
-
-    run_optimized(image, psf, ref.data(), iters);
+        if (unit && !run_unit_test(unit_path, ref.data(), width, height))
+            return 1;
+        if (benchmark)
+            run_benchmark(image, psf, ref.data(), iters);
+    }
 
     // Regular execution -- launch kernel, compute results, print output
     // --benchmark benchmark against GPU and CPU with verification

@@ -9,3 +9,4 @@ sync.sh
 rl_deconv
 data/*.txt
 data/*.pgm
+compile_commands.json
