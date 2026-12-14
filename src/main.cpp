@@ -5,7 +5,9 @@
 #include <stdio.h>
 #include <string>
 #include <vector>
-#include "common.h"
+#include "array2D.h"
+#include "ref.h"
+#include "verify.h"
 #include "benchmark.h"
 #include "context.h"
 

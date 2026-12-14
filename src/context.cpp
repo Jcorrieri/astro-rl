@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <stdexcept>
 #include "context.h"
+#include "array2D.h"
 
 RLContext::RLContext(
     const Array2D& img, 

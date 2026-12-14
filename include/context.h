@@ -1,12 +1,11 @@
 #ifndef CUDA_IMG_PROC_CONTEXT_H
 #define CUDA_IMG_PROC_CONTEXT_H
 
-#include <vector_types.h>
-#include <cuda_runtime_api.h>
 #include <cuda_runtime.h>
 #include "cuda_check.h"
-#include "common.h"
 #include "kernels.h"
+
+struct Array2D;
 
 template <typename T>
 class DevicePtr {

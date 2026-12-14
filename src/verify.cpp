@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <limits>
-#include "common.h"
+#include "verify.h"
 
 template <typename T>
 double verify_rl(const T* got, const double* ref, std::size_t size)

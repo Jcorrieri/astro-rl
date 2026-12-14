@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <vector>
+#include "ref.h"
 #include "convolve.h"
 
 void convolve_2d_cpu(
