@@ -37,32 +37,37 @@ private:
     T* m_ptr = nullptr;
 };
 
-class BaselineRLContext
+class RLContext
 {
-private: 
+protected:
     size_t n, k;
     dim3 threads_per_block, blocks;
     int img_w, img_h, psf_w, psf_h;
     DevicePtr<float> obs_d, est_d, scratch_d, psf_d;
+
 public:
-    BaselineRLContext(const Array2D& in, const Array2D& psf);
-    void run(int iters);
+    RLContext(const Array2D& image, const Array2D& psf, size_t bw, size_t bh);
+    virtual ~RLContext() = default;
+    virtual void run(int iters) = 0;
     void reset();
     void resultToHost(float* buffer);
 };
 
-class OptimizedRLContext
+class BaselineRLContext : public RLContext
+{
+public:
+    BaselineRLContext(const Array2D& in, const Array2D& psf);
+    void run(int iters) final override;
+};
+
+class OptimizedRLContext : public RLContext
 {
 private: 
-    size_t n, k, shared_bytes;
-    dim3 threads_per_block, blocks;
-    int img_w, img_h, psf_w, psf_h;
-    DevicePtr<float> obs_d, est_d, scratch_d, psf_d;
+    size_t shared_bytes;
+
 public:
     OptimizedRLContext(const Array2D& in, const Array2D& psf);
-    void run(int iters);
-    void reset();
-    void resultToHost(float* buffer);
+    void run(int iters) final override;
 };
 
 #endif

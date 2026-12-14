@@ -4,25 +4,41 @@
 #include "context.h"
 #include "kernels.h"
 
-BaselineRLContext::BaselineRLContext(const Array2D&in, const Array2D& psf)
-    :   n(in.pixels.size()),
+RLContext::RLContext(const Array2D& img, const Array2D& psf, size_t bw, size_t bh)
+    :   n(img.pixels.size()),
         k(psf.pixels.size()),
         obs_d(n),
         est_d(n),
         scratch_d(n),
         psf_d(k),
-        img_w(in.w),
-        img_h(in.h),
+        img_w(img.w),
+        img_h(img.h),
         psf_w(psf.w),
         psf_h(psf.h),
-        threads_per_block(32, 32),
-        blocks((in.w + 31) / 32, (in.h + 31) / 32)
+        threads_per_block(bw, bh),
+        blocks((img.w + bw - 1) / bw, (img.h + bh - 1) / bh)
+{}
+
+void RLContext::reset()
+{
+    CUDA_CHECK(cudaMemcpy(
+        est_d.get(), obs_d.get(), n * sizeof(float), cudaMemcpyDeviceToDevice
+    ));
+}
+
+void RLContext::resultToHost(float *buffer)
+{
+    est_d.copyToHost(buffer, n * sizeof(float));
+}
+
+BaselineRLContext::BaselineRLContext(const Array2D&img, const Array2D& psf)
+    :   RLContext(img, psf, 32, 32)
 {
     std::vector<float> in_data_f(n);
     std::vector<float> psf_data_f(k);
 
     for (size_t i = 0; i < n; ++i)
-        in_data_f[i] = static_cast<float>(in.pixels[i]);
+        in_data_f[i] = static_cast<float>(img.pixels[i]);
     for (size_t i = 0; i < k; ++i)
         psf_data_f[i] = static_cast<float>(psf.pixels[i]);
 
@@ -50,37 +66,14 @@ void BaselineRLContext::run(int iters)
     );
 }
 
-void BaselineRLContext::reset()
-{
-    CUDA_CHECK(cudaMemcpy(
-        est_d.get(), obs_d.get(), n * sizeof(float), cudaMemcpyDeviceToDevice
-    ));
-}
-
-void BaselineRLContext::resultToHost(float *buffer)
-{
-    est_d.copyToHost(buffer, n * sizeof(float));
-}
-
-OptimizedRLContext::OptimizedRLContext(const Array2D&in, const Array2D& psf)
-    :   n(in.pixels.size()),
-        k(psf.pixels.size()),
-        obs_d(n),
-        est_d(n),
-        scratch_d(n),
-        psf_d(k),
-        img_w(in.w),
-        img_h(in.h),
-        psf_w(psf.w),
-        psf_h(psf.h),
-        threads_per_block(32, 8),
-        blocks((in.w + 31) / 32, (in.h + 7) / 8)
+OptimizedRLContext::OptimizedRLContext(const Array2D&img, const Array2D& psf)
+    :   RLContext(img, psf, 32, 8)
 {
     std::vector<float> in_data_f(n);
     std::vector<float> psf_data_f(k);
 
     for (size_t i = 0; i < n; ++i)
-        in_data_f[i] = static_cast<float>(in.pixels[i]);
+        in_data_f[i] = static_cast<float>(img.pixels[i]);
     for (size_t i = 0; i < k; ++i)
         psf_data_f[i] = static_cast<float>(psf.pixels[i]);
 
@@ -122,16 +115,4 @@ void OptimizedRLContext::run(int iters)
         est_d.get(),
         scratch_d.get()
     );
-}
-
-void OptimizedRLContext::reset()
-{
-    CUDA_CHECK(cudaMemcpy(
-        est_d.get(), obs_d.get(), n * sizeof(float), cudaMemcpyDeviceToDevice
-    ));
-}
-
-void OptimizedRLContext::resultToHost(float *buffer)
-{
-    est_d.copyToHost(buffer, n * sizeof(float));
 }
