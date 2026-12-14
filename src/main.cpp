@@ -12,18 +12,25 @@
 void print_bench_result(const BenchResult& base, const BenchResult& opt, int iters)
 {
     printf("\n");
-    printf("========== BENCHMARK RESULTS ==========\n");
+    printf("================ BENCHMARK RESULTS ================\n");
     printf("  RL iterations:    %d\n", iters);
     printf("  Warmup runs:      %d\n", WARMUP_RUNS);
     printf("  Benchmark runs:   %d\n", BENCHMARK_RUNS);
-    // printf("---------------------------------------\n");
-    // printf("  %-10s %11s %12s\n", "Metric", "Total (ms)", "Per iter (ms)");
-    // printf("---------------------------------------\n");
-    // printf("  %-10s %11.4f %12.4f\n", "Min", res.min_ms, res.min_ms / iters);
-    // printf("  %-10s %11.4f %12.4f\n", "Max", res.max_ms, res.max_ms / iters);
-    // printf("  %-10s %11.4f %12.4f\n", "Mean", res.avg_ms, res.avg_ms / iters);
-    // printf("  %-10s %11.4f %12.4f\n", "Median", res.median_ms, res.median_ms / iters);
-    printf("=======================================\n\n");
+    printf("---------------------------------------------------\n");
+    printf("  %-22s %12s %12s\n", "Metric", "Baseline", "Optimized");
+    printf("---------------------------------------------------\n");
+    printf("  %-22s %12.4f %12.4f\n", "Min (ms)", base.min_ms, opt.min_ms);
+    printf("  %-22s %12.4f %12.4f\n", "Max (ms)", base.max_ms, opt.max_ms);
+    printf("  %-22s %12.4f %12.4f\n", "Mean (ms)", base.avg_ms, opt.avg_ms);
+    printf("  %-22s %12.4f %12.4f\n", "Median (ms)", base.median_ms, opt.median_ms);
+    printf("  %-22s %12.4f %12.4f\n", "Median/iter (ms)",
+           base.median_ms / iters, opt.median_ms / iters);
+    printf("  %-22s %12s %12s\n", "Verification",
+           base.passed ? "PASS" : "FAIL",
+           opt.passed ? "PASS" : "FAIL");
+    printf("---------------------------------------------------\n");
+    printf("  Speedup (median): %.2fx\n", base.median_ms / opt.median_ms);
+    printf("===================================================\n\n");
 }
 
 bool validate_psf(Array2D& psf, int width, int height)

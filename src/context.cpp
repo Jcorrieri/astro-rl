@@ -1,6 +1,6 @@
-#include <context.h>
 #include <stdexcept>
 #include "common.h"
+#include "context.h"
 #include "kernels.h"
 
 BaselineRLContext::BaselineRLContext(const Array2D&in, const Array2D& psf)
@@ -51,7 +51,9 @@ void BaselineRLContext::run(int iters)
 
 void BaselineRLContext::reset()
 {
-
+    CUDA_CHECK(cudaMemcpy(
+        est_d.get(), obs_d.get(), n * sizeof(float), cudaMemcpyDeviceToDevice
+    ));
 }
 
 void BaselineRLContext::resultToHost(float *buffer)
@@ -123,7 +125,9 @@ void OptimizedRLContext::run(int iters)
 
 void OptimizedRLContext::reset()
 {
-
+    CUDA_CHECK(cudaMemcpy(
+        est_d.get(), obs_d.get(), n * sizeof(float), cudaMemcpyDeviceToDevice
+    ));
 }
 
 void OptimizedRLContext::resultToHost(float *buffer)
