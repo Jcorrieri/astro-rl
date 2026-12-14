@@ -1,3 +1,4 @@
+#include <cstdio>
 #include <cuda_runtime.h>
 #include <stdexcept>
 #include "convolve.h"
@@ -134,7 +135,7 @@ void run_optimized(
     float* __restrict__ scratch_d
 ) {
     for (int i = 0; i < iters; ++i) {
-        forward_conv_divide_opt<<<blocks, threadsPerBlock>>>
+        forward_conv_divide_opt<<<blocks, threadsPerBlock, sharedBytes>>>
             (est_d, obs_d, scratch_d, img_w, img_h, psf_w, psf_h);
 
         CUDA_CHECK(cudaGetLastError());

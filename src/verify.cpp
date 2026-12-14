@@ -34,7 +34,7 @@ double verify_rl(const T* got, const double* ref, std::size_t size)
 
 void print_verify_result(double relerr, const char* module) {
     const char* result = relerr < MAX_TOL ? "PASSED" : "FAILED";
-    printf("[DEBUG] VERIFY %s %s | diff: %f, tol: %f\n", module, result, relerr, MAX_TOL);
+    printf("[DEBUG] VERIFY %s %s | diff: %e, tol: %e\n", module, result, relerr, MAX_TOL);
 }
 
 template double verify_rl<float>(const float* got, const double* ref, std::size_t size);

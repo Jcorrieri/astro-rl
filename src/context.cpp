@@ -1,3 +1,4 @@
+#include <cstdio>
 #include <stdexcept>
 #include "common.h"
 #include "context.h"

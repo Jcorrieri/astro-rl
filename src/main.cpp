@@ -25,9 +25,6 @@ void print_bench_result(const BenchResult& base, const BenchResult& opt, int ite
     printf("  %-22s %12.4f %12.4f\n", "Median (ms)", base.median_ms, opt.median_ms);
     printf("  %-22s %12.4f %12.4f\n", "Median/iter (ms)",
            base.median_ms / iters, opt.median_ms / iters);
-    printf("  %-22s %12s %12s\n", "Verification",
-           base.passed ? "PASS" : "FAIL",
-           opt.passed ? "PASS" : "FAIL");
     printf("---------------------------------------------------\n");
     printf("  Speedup (median): %.2fx\n", base.median_ms / opt.median_ms);
     printf("===================================================\n\n");
@@ -82,6 +79,7 @@ void run_benchmark(const Array2D& image, const Array2D& psf, const double* ref, 
         );
         ctx.resultToHost(out.data());
     }
+    
     print_verify_result(verify_rl<float>(out.data(), ref, n), "BASELINE");
 
     BenchResult optBench;

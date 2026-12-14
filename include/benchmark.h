@@ -14,7 +14,6 @@ struct BenchResult {
     float max_ms = 0.0f;
     float avg_ms = 0.0f;
     float median_ms = 0.0f;
-    bool passed = false;
 };
 
 struct GpuTimer {
