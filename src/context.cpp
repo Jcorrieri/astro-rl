@@ -1,22 +1,24 @@
 #include <cstdio>
 #include <stdexcept>
-#include "common.h"
 #include "context.h"
-#include "kernels.h"
 
-RLContext::RLContext(const Array2D& img, const Array2D& psf, size_t bw, size_t bh)
+RLContext::RLContext(
+    const Array2D& img, 
+    const Array2D& psf, 
+    unsigned int bw, 
+    unsigned int bh
+)
     :   n(img.pixels.size()),
         k(psf.pixels.size()),
         obs_d(n),
         est_d(n),
         scratch_d(n),
         psf_d(k),
-        img_w(img.w),
-        img_h(img.h),
-        psf_w(psf.w),
-        psf_h(psf.h),
-        threads_per_block(bw, bh),
-        blocks((img.w + bw - 1) / bw, (img.h + bh - 1) / bh)
+        cfg{
+            {bw, bh}, {(img.w + bw - 1) / bw, (img.h + bh - 1) / bh},
+            img.w, img.h, psf.w, psf.h,
+            obs_d.get(), psf_d.get(), est_d.get(), scratch_d.get()
+        }
 {}
 
 void RLContext::reset()
@@ -51,19 +53,7 @@ BaselineRLContext::BaselineRLContext(const Array2D&img, const Array2D& psf)
 
 void BaselineRLContext::run(int iters)
 {
-    run_baseline(
-        iters,
-        blocks,
-        threads_per_block,
-        img_w,
-        img_h,
-        psf_w,
-        psf_h,
-        obs_d.get(),
-        psf_d.get(),
-        est_d.get(),
-        scratch_d.get()
-    );
+    run_baseline(cfg, iters);
 }
 
 OptimizedRLContext::OptimizedRLContext(const Array2D&img, const Array2D& psf)
@@ -83,8 +73,8 @@ OptimizedRLContext::OptimizedRLContext(const Array2D&img, const Array2D& psf)
     est_d.copyToDevice(in_data_f.data(), img_bytes);
     psf_d.copyToDevice(psf_data_f.data(), k * sizeof(float));
 
-    const size_t tile_w = threads_per_block.x + psf.w - 1;
-    const size_t tile_h = threads_per_block.y + psf.h - 1;
+    const size_t tile_w = cfg.threadsPerBlock.x + psf.w - 1;
+    const size_t tile_h = cfg.threadsPerBlock.y + psf.h - 1;
     shared_bytes = tile_w * tile_h * sizeof(float);
 
     int device, max_shared_bytes;
@@ -101,18 +91,5 @@ OptimizedRLContext::OptimizedRLContext(const Array2D&img, const Array2D& psf)
 
 void OptimizedRLContext::run(int iters)
 {
-    run_optimized(
-        iters,
-        blocks,
-        threads_per_block,
-        shared_bytes,
-        img_w,
-        img_h,
-        psf_w,
-        psf_h,
-        obs_d.get(),
-        psf_d.get(),
-        est_d.get(),
-        scratch_d.get()
-    );
+    run_optimized(cfg, shared_bytes, iters);
 }

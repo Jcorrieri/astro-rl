@@ -6,6 +6,7 @@
 #include <cuda_runtime.h>
 #include "cuda_check.h"
 #include "common.h"
+#include "kernels.h"
 
 template <typename T>
 class DevicePtr {
@@ -41,12 +42,11 @@ class RLContext
 {
 protected:
     size_t n, k;
-    dim3 threads_per_block, blocks;
-    int img_w, img_h, psf_w, psf_h;
     DevicePtr<float> obs_d, est_d, scratch_d, psf_d;
+    RLConfig cfg;
 
 public:
-    RLContext(const Array2D& image, const Array2D& psf, size_t bw, size_t bh);
+    RLContext(const Array2D& image, const Array2D& psf, unsigned int bw, unsigned int bh);
     virtual ~RLContext() = default;
     virtual void run(int iters) = 0;
     void reset();
