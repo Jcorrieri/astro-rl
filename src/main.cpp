@@ -1,15 +1,82 @@
-#include <cassert>
+#include <algorithm>
+#include <charconv>
 #include <cstdio>
-#include <cstring>
 #include <filesystem>
-#include <stdio.h>
+#include <optional>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 #include "array2D.h"
 #include "ref.h"
 #include "verify.h"
 #include "benchmark.h"
 #include "context.h"
+
+struct Config {
+    std::string image_path;
+    std::string psf_path;
+    int iters = 30;
+    std::optional<std::string> unit_path;
+    bool benchmark = false;
+};
+
+void print_help(std::FILE* stream)
+{
+    std::fputs(
+        "usage: rl_deconv input.pgm psf.txt [options]\n"
+        "\n"
+        "  input.pgm        Observed image in PGM format.\n"
+        "  psf.txt          PSF kernel as <width> <height> followed by FP64 values.\n"
+        "\n"
+        "Options:\n"
+        "  --iters <int>    Richardson-Lucy iteration count (default: 30).\n"
+        "  --unit <path>    Compare CPU output against a text file formatted like psf.txt.\n"
+        "  --benchmark      Report kernel timing statistics and optimized speedup over baseline.\n"
+        "  --help           Show this help.\n",
+        stream
+    );
+}
+
+Config parse_arguments(const std::vector<std::string_view>& args)
+{
+    const auto is_path = [](std::string_view arg) {
+        return !arg.empty() && arg.substr(0, 2) != "--";
+    };
+
+    if (args.size() < 2 || !is_path(args[0]) || !is_path(args[1]))
+        throw std::invalid_argument("Expected input.pgm and psf.txt as the first two arguments.");
+
+    Config config;
+    config.image_path = args[0];
+    config.psf_path = args[1];
+
+    for (std::size_t index = 2; index < args.size(); ++index) {
+        const auto option = args[index];
+
+        if (option == "--benchmark") {
+            config.benchmark = true;
+        } else if (option == "--iters" || option == "--unit") {
+            if (++index == args.size() || !is_path(args[index]))
+                throw std::invalid_argument(std::string(option) + " requires a value.");
+
+            const auto value = args[index];
+            if (option == "--unit") {
+                config.unit_path.emplace(value);
+            } else {
+                const auto end = value.data() + value.size();
+                const auto start = value.data() + (value.front() == '+');
+                const auto result = std::from_chars(start, end, config.iters);
+                if (result.ec != std::errc{} || result.ptr != end || value.substr(0, 2) == "+-")
+                    throw std::invalid_argument("--iters requires an integer.");
+            }
+        } else {
+            throw std::invalid_argument("Unknown option: " + std::string(option));
+        }
+    }
+
+    return config;
+}
 
 void print_bench_result(const BenchResult& base, const BenchResult& opt, int iters)
 {
@@ -65,8 +132,6 @@ bool run_unit_test(
     return relerr < MAX_TOL;
 }
 
-void print_help() {};
-
 void run_benchmark(const Array2D& image, const Array2D& psf, const double* ref, int iters)
 {
     const size_t n = image.pixels.size();
@@ -100,55 +165,47 @@ void run_benchmark(const Array2D& image, const Array2D& psf, const double* ref, 
 
 int main(int argc, char** argv)
 {
-    if (argc < 3) {
-        fprintf(stderr, "Usage: %s input.pgm kernel.psf --iters <iters>\n", argv[0]);
+    const std::vector<std::string_view> args(argv + 1, argv + argc);
+    if (std::find(args.begin(), args.end(), "--help") != args.end()) {
+        print_help(stdout);
+        return 0;
+    }
+
+    Config config;
+    try {
+        config = parse_arguments(args);
+    } catch (const std::invalid_argument& error) {
+        std::fprintf(stderr, "%s\n", error.what());
+        print_help(stderr);
         return 1;
     }
 
-    Array2D image = load_pgm(argv[1]);
-    int width = image.w, height = image.h;
-    std::string stem = std::filesystem::path{argv[1]}.stem().string();
+    Array2D img = load_pgm(config.image_path);
+    Array2D psf = parse_array_2D(config.psf_path);
+    if (!validate_psf(psf, img.w, img.h)) return 1;
 
-    Array2D psf = parse_array_2D(argv[2]);
-    if (!validate_psf(psf, width, height)) return 1;
+    printf("[INFO] Parameters:\n\tImage Size: (%d, %d), PSF size: (%d, %d), Iters: %d\n",
+           img.w, img.h, psf.w, psf.h, config.iters);
 
-    int iters = 30;
-    bool unit{}, benchmark{}; 
-    std::string unit_path;
-
-    for (int i = 0; i < argc; i++) {
-        if (strcmp(argv[i], "--iters") == 0) {
-            iters = std::stoi(argv[++i]);
-        } else if (strcmp(argv[i], "--unit") == 0) {
-            unit = true;
-            unit_path = argv[++i];
-        } else if (strcmp(argv[i], "--benchmark") == 0) {
-            benchmark = true;
-        }
-    }
-
-    printf("[INFO] Parameters:\n\tImage Size: (%d, %d), PSF size: (%d, %d), Iters: %d\n", 
-           width, height, psf.w, psf.h, iters);
-
-    if (unit || benchmark) {
-        std::vector<double> ref(std::size_t(image.w) * image.h);
+    if (config.unit_path || config.benchmark) {
+        std::vector<double> ref(std::size_t(img.w) * img.h);
 
         richardson_lucy_deconv_cpu(
-            image.pixels.data(), 
+            img.pixels.data(), 
             psf.pixels.data(), 
             psf.pixels.data(), // TODO: Add explicit flip fn
             ref.data(), 
-            image.w,
-            image.h,
+            img.w,
+            img.h,
             psf.w,
             psf.h,
-            iters
+            config.iters
         );
 
-        if (unit && !run_unit_test(unit_path, ref.data(), width, height))
+        if (config.unit_path && !run_unit_test(*config.unit_path, ref.data(), img.w, img.h))
             return 1;
-        if (benchmark)
-            run_benchmark(image, psf, ref.data(), iters);
+        if (config.benchmark)
+            run_benchmark(img, psf, ref.data(), config.iters);
     }
 
     // Regular execution -- launch kernel, compute results, print output
@@ -157,6 +214,7 @@ int main(int argc, char** argv)
 
     // NOTE: Still saves CPU image
 
+    // std::string stem = std::filesystem::path{config.image_path}.stem().string();
     // auto out_path = std::filesystem::path("data") / (stem + "_deconvolved.pgm");
     //
     // save_pgm(out_path.string(), width, height, ref, image.maxval);
