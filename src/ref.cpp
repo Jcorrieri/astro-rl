@@ -39,7 +39,7 @@ void richardson_lucy_deconv_cpu(
     int width, int height, int k_width, int k_height, int iters
 )
 {
-    const size_t n = static_cast<size_t>(width) * height;
+    const std::size_t n = static_cast<std::size_t>(width) * height;
 
     std::vector<double> est_in(image, image + n); 
     std::vector<double> est_out(n);
@@ -55,7 +55,7 @@ void richardson_lucy_deconv_cpu(
                         k_width, k_height);
 
         // Step 2: ratio = observed / (reblurred + eps)  
-        for (size_t i = 0; i < n; ++i) {
+        for (std::size_t i = 0; i < n; ++i) {
             scratch_a[i] = image[i] / (scratch_a[i] + EPS);
         }
 
@@ -64,7 +64,7 @@ void richardson_lucy_deconv_cpu(
                         width, height, k_width, k_height);
 
         // Step 4: est_next = est_curr * correction
-        for (size_t i = 0; i < n; ++i) {
+        for (std::size_t i = 0; i < n; ++i) {
             est_next[i] = est_curr[i] * scratch_b[i];
         }
 

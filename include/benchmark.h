@@ -70,7 +70,7 @@ BenchResult benchmark_gpu(ResetFn reset, RunFn run_iters)
     result.max_ms = timings.back();
     result.avg_ms = total / BENCHMARK_RUNS;
 
-    const size_t mid = timings.size() / 2;
+    const std::size_t mid = timings.size() / 2;
 
     if (timings.size() % 2 == 0)
         result.median_ms = (timings[mid - 1] + timings[mid]) / 2.0f;

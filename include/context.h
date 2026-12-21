@@ -9,7 +9,7 @@ struct Array2D;
 template <typename T>
 class DevicePtr {
 public:
-    DevicePtr(size_t count)
+    DevicePtr(std::size_t count)
     { 
         CUDA_CHECK(cudaMalloc(&m_ptr, count * sizeof(T))); 
     }
@@ -21,12 +21,12 @@ public:
     DevicePtr(const DevicePtr&& other) noexcept;
     DevicePtr& operator=(DevicePtr& ptr2) noexcept;
 
-    void copyToDevice(T* data, size_t bytes)
+    void copyToDevice(T* data, std::size_t bytes)
     {
         CUDA_CHECK(cudaMemcpy(m_ptr, data, bytes, cudaMemcpyHostToDevice));
     };
 
-    void copyToHost(T* buffer, size_t bytes)
+    void copyToHost(T* buffer, std::size_t bytes)
     {
         CUDA_CHECK(cudaMemcpy(buffer, m_ptr, bytes, cudaMemcpyDeviceToHost));
     };
@@ -37,7 +37,7 @@ private:
 };
 
 struct RLContext {
-    size_t n, k, shared_bytes;
+    std::size_t n, k, shared_bytes;
     dim3 threadsPerBlock, blocks;
     DevicePtr<float> obs_d, est_d, scratch_d, psf_d;
 };

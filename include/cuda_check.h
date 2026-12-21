@@ -7,7 +7,7 @@
 #define CUDA_CHECK(call) do {                              \
     cudaError_t e = (call);                                \
     if (e != cudaSuccess) {                                \
-        printf("CUDA error: %s\n", cudaGetErrorString(e)); \
+        std::printf("CUDA error: %s\n", cudaGetErrorString(e)); \
         exit(1);                                           \
     }                                                      \
 } while (0)                                                \

@@ -81,34 +81,34 @@ Config parse_arguments(const std::vector<std::string_view>& args)
 
 void print_bench_result(const BenchResult& base, const BenchResult& opt, int iters)
 {
-    printf("\n");
-    printf("================ BENCHMARK RESULTS ================\n");
-    printf("  RL iterations:    %d\n", iters);
-    printf("  Warmup runs:      %d\n", WARMUP_RUNS);
-    printf("  Benchmark runs:   %d\n", BENCHMARK_RUNS);
-    printf("---------------------------------------------------\n");
-    printf("  %-22s %12s %12s\n", "Metric", "Baseline", "Optimized");
-    printf("---------------------------------------------------\n");
-    printf("  %-22s %12.4f %12.4f\n", "Min (ms)", base.min_ms, opt.min_ms);
-    printf("  %-22s %12.4f %12.4f\n", "Max (ms)", base.max_ms, opt.max_ms);
-    printf("  %-22s %12.4f %12.4f\n", "Mean (ms)", base.avg_ms, opt.avg_ms);
-    printf("  %-22s %12.4f %12.4f\n", "Median (ms)", base.median_ms, opt.median_ms);
-    printf("  %-22s %12.4f %12.4f\n", "Median/iter (ms)",
+    std::printf("\n");
+    std::printf("================ BENCHMARK RESULTS ================\n");
+    std::printf("  RL iterations:    %d\n", iters);
+    std::printf("  Warmup runs:      %d\n", WARMUP_RUNS);
+    std::printf("  Benchmark runs:   %d\n", BENCHMARK_RUNS);
+    std::printf("---------------------------------------------------\n");
+    std::printf("  %-22s %12s %12s\n", "Metric", "Baseline", "Optimized");
+    std::printf("---------------------------------------------------\n");
+    std::printf("  %-22s %12.4f %12.4f\n", "Min (ms)", base.min_ms, opt.min_ms);
+    std::printf("  %-22s %12.4f %12.4f\n", "Max (ms)", base.max_ms, opt.max_ms);
+    std::printf("  %-22s %12.4f %12.4f\n", "Mean (ms)", base.avg_ms, opt.avg_ms);
+    std::printf("  %-22s %12.4f %12.4f\n", "Median (ms)", base.median_ms, opt.median_ms);
+    std::printf("  %-22s %12.4f %12.4f\n", "Median/iter (ms)",
            base.median_ms / iters, opt.median_ms / iters);
-    printf("---------------------------------------------------\n");
-    printf("  Speedup (median): %.2fx\n", base.median_ms / opt.median_ms);
-    printf("===================================================\n\n");
+    std::printf("---------------------------------------------------\n");
+    std::printf("  Speedup (median): %.2fx\n", base.median_ms / opt.median_ms);
+    std::printf("===================================================\n\n");
 }
 
 bool validate_psf(Array2D& psf, int width, int height)
 {
     if (psf.w > width || psf.h > height) {
-        printf("[ERROR] PSF must be smaller than source image.\n");
+        std::printf("[ERROR] PSF must be smaller than source image.\n");
         return false;
     }
 
     if (psf.w <= 0 || psf.h <= 0 || psf.w % 2 == 0 || psf.h % 2 == 0) {
-        printf("[ERROR] Invalid PSF dimensions");
+        std::printf("[ERROR] Invalid PSF dimensions");
         return false;
     }
 
@@ -124,7 +124,7 @@ bool run_unit_test(
     Array2D unit_ref = parse_array_2D(unit_path);
 
     if (unit_ref.w != width && unit_ref.h != height) {
-        printf("Supplied reference dimensions do not match source.\n");
+        std::printf("Supplied reference dimensions do not match source.\n");
         return false;
     }
 
@@ -151,8 +151,8 @@ KernelConfig get_kernel_config(const RLContext& ctx, const Array2D& img, const A
 
 void run_benchmark(const Array2D& img, const Array2D& psf, const double* ref, int iters)
 {
-    const size_t n = img.pixels.size();
-    const size_t k = psf.pixels.size();
+    const std::size_t n = img.pixels.size();
+    const std::size_t k = psf.pixels.size();
     std::vector<float> out(n);
 
     dim3 baseThreadsPerBlock{32, 32}, optThreadsPerBlock{32, 8};
@@ -210,7 +210,7 @@ int main(int argc, char** argv)
     Array2D psf = parse_array_2D(config.psf_path);
     if (!validate_psf(psf, img.w, img.h)) return 1;
 
-    printf("[INFO] Parameters:\n\tImage Size: (%d, %d), PSF size: (%d, %d), Iters: %d\n",
+    std::printf("[INFO] Parameters:\n\tImage Size: (%d, %d), PSF size: (%d, %d), Iters: %d\n",
            img.w, img.h, psf.w, psf.h, config.iters);
 
     if (config.unit_path || config.benchmark) {
@@ -245,7 +245,7 @@ int main(int argc, char** argv)
     //
     // save_pgm(out_path.string(), width, height, ref, image.maxval);
     //
-    // printf("[INFO] Output saved at: %s\n", out_path.string().c_str());
+    // std::printf("[INFO] Output saved at: %s\n", out_path.string().c_str());
 
     return 0;
 }

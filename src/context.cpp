@@ -22,12 +22,12 @@ void init_baseline(RLContext& ctx, const Array2D& img, const Array2D& psf)
     std::vector<float> in_data_f(ctx.n);
     std::vector<float> psf_data_f(ctx.k);
 
-    for (size_t i = 0; i < ctx.n; ++i)
+    for (std::size_t i = 0; i < ctx.n; ++i)
         in_data_f[i] = static_cast<float>(img.pixels[i]);
-    for (size_t i = 0; i < ctx.k; ++i)
+    for (std::size_t i = 0; i < ctx.k; ++i)
         psf_data_f[i] = static_cast<float>(psf.pixels[i]);
 
-    const size_t img_bytes = ctx.n * sizeof(float);
+    const std::size_t img_bytes = ctx.n * sizeof(float);
 
     ctx.obs_d.copyToDevice(in_data_f.data(), img_bytes);
     ctx.est_d.copyToDevice(in_data_f.data(), img_bytes);
@@ -39,19 +39,19 @@ void init_optimized(RLContext& ctx, const Array2D& img, const Array2D& psf)
     std::vector<float> in_data_f(ctx.n);
     std::vector<float> psf_data_f(ctx.k);
 
-    for (size_t i = 0; i < ctx.n; ++i)
+    for (std::size_t i = 0; i < ctx.n; ++i)
         in_data_f[i] = static_cast<float>(img.pixels[i]);
-    for (size_t i = 0; i < ctx.k; ++i)
+    for (std::size_t i = 0; i < ctx.k; ++i)
         psf_data_f[i] = static_cast<float>(psf.pixels[i]);
 
-    const size_t img_bytes = ctx.n * sizeof(float);
+    const std::size_t img_bytes = ctx.n * sizeof(float);
 
     ctx.obs_d.copyToDevice(in_data_f.data(), img_bytes);
     ctx.est_d.copyToDevice(in_data_f.data(), img_bytes);
     ctx.psf_d.copyToDevice(psf_data_f.data(), ctx.k * sizeof(float));
 
-    const size_t tile_w = ctx.threadsPerBlock.x + psf.w - 1;
-    const size_t tile_h = ctx.threadsPerBlock.y + psf.h - 1;
+    const std::size_t tile_w = ctx.threadsPerBlock.x + psf.w - 1;
+    const std::size_t tile_h = ctx.threadsPerBlock.y + psf.h - 1;
     ctx.shared_bytes = tile_w * tile_h * sizeof(float);
 
     int device, max_shared_bytes;
@@ -60,7 +60,7 @@ void init_optimized(RLContext& ctx, const Array2D& img, const Array2D& psf)
         &max_shared_bytes, cudaDevAttrMaxSharedMemoryPerBlock, device
     ));
 
-    if (ctx.shared_bytes > static_cast<size_t>(max_shared_bytes))
+    if (ctx.shared_bytes > static_cast<std::size_t>(max_shared_bytes))
         throw std::runtime_error("Tile size exceeds maximum shared memory limit\n");
 
     init_const_mem(psf_data_f.data(), ctx.k);

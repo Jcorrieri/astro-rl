@@ -111,12 +111,12 @@ __global__ void correlate_mult_opt(
     est[row * width + col] *= sum;
 }
 
-void init_const_mem(const float* psf_data, size_t k)
+void init_const_mem(const float* psf_data, std::size_t k)
 {
     if (k > MAX_PSF_ELEMS)
         throw std::runtime_error("[ERROR] PSF too large for constant memory!\n");
 
-    const size_t bytes = k * sizeof(float);
+    const std::size_t bytes = k * sizeof(float);
     CUDA_CHECK(cudaMemcpyToSymbol(c_psf, psf_data, bytes));
 
     // 180-degree rotation of the PSF for the back-projection.
@@ -125,7 +125,7 @@ void init_const_mem(const float* psf_data, size_t k)
     CUDA_CHECK(cudaMemcpyToSymbol(c_psf_flipped, psf_data, bytes));
 }
 
-void run_optimized(KernelConfig& cfg, size_t sharedBytes, int iters) 
+void run_optimized(KernelConfig& cfg, std::size_t sharedBytes, int iters) 
 {
     for (int i = 0; i < iters; ++i) {
         forward_conv_divide_opt<<<cfg.blocks, cfg.threadsPerBlock, sharedBytes>>>
