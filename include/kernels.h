@@ -3,8 +3,7 @@
 
 #include <vector_types.h>
 
-struct RLConfig
-{
+struct KernelConfig {
     dim3 threadsPerBlock, blocks;
     int img_w, img_h, psf_w, psf_h;
     const float* __restrict__ obs_d;
@@ -13,9 +12,9 @@ struct RLConfig
     float* __restrict__ scratch_d;
 };
 
-void run_baseline(RLConfig& cfg, int iters);
+void run_baseline(KernelConfig& cfg, int iters);
 
-void run_optimized(RLConfig& cfg, size_t sharedBytes, int iters);
+void run_optimized(KernelConfig& cfg, size_t sharedBytes, int iters);
 
 void init_const_mem(const float* psf_data, size_t k);
 

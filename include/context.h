@@ -3,7 +3,6 @@
 
 #include <cuda_runtime.h>
 #include "cuda_check.h"
-#include "kernels.h"
 
 struct Array2D;
 
@@ -32,41 +31,20 @@ public:
         CUDA_CHECK(cudaMemcpy(buffer, m_ptr, bytes, cudaMemcpyDeviceToHost));
     };
 
-    constexpr T* get() { return m_ptr; };
+    constexpr T* get() const { return m_ptr; };
 private:
     T* m_ptr = nullptr;
 };
 
-class RLContext
-{
-protected:
-    size_t n, k;
+struct RLContext {
+    size_t n, k, shared_bytes;
+    dim3 threadsPerBlock, blocks;
     DevicePtr<float> obs_d, est_d, scratch_d, psf_d;
-    RLConfig cfg;
-
-public:
-    RLContext(const Array2D& image, const Array2D& psf, unsigned int bw, unsigned int bh);
-    virtual ~RLContext() = default;
-    virtual void run(int iters) = 0;
-    void reset();
-    void resultToHost(float* buffer);
 };
 
-class BaselineRLContext : public RLContext
-{
-public:
-    BaselineRLContext(const Array2D& in, const Array2D& psf);
-    void run(int iters) final override;
-};
-
-class OptimizedRLContext : public RLContext
-{
-private: 
-    size_t shared_bytes;
-
-public:
-    OptimizedRLContext(const Array2D& in, const Array2D& psf);
-    void run(int iters) final override;
-};
+void reset_ctx(RLContext& ctx);
+void result_to_host(RLContext& ctx, float* buffer);
+void init_baseline(RLContext& ctx, const Array2D& img, const Array2D& psf);
+void init_optimized(RLContext& ctx, const Array2D& img, const Array2D& psf);
 
 #endif

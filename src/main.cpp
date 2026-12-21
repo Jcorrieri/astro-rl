@@ -12,6 +12,7 @@
 #include "verify.h"
 #include "benchmark.h"
 #include "context.h"
+#include "kernels.h"
 
 struct Config {
     std::string image_path;
@@ -132,31 +133,56 @@ bool run_unit_test(
     return relerr < MAX_TOL;
 }
 
-void run_benchmark(const Array2D& image, const Array2D& psf, const double* ref, int iters)
+dim3 calc_num_blocks(const dim3 threadsPerBlock, int width, int height)
 {
-    const size_t n = image.pixels.size();
+    return {
+        (width + threadsPerBlock.x - 1) / threadsPerBlock.x,
+        (height + threadsPerBlock.y - 1) / threadsPerBlock.y
+    };
+}
+
+KernelConfig get_kernel_config(const RLContext& ctx, const Array2D& img, const Array2D& psf)
+{
+    return {
+        ctx.threadsPerBlock, ctx.blocks, img.w, img.h, psf.w, psf.h,
+        ctx.obs_d.get(), ctx.psf_d.get(), ctx.est_d.get(), ctx.scratch_d.get()
+    };
+}
+
+void run_benchmark(const Array2D& img, const Array2D& psf, const double* ref, int iters)
+{
+    const size_t n = img.pixels.size();
+    const size_t k = psf.pixels.size();
     std::vector<float> out(n);
+
+    dim3 baseThreadsPerBlock{32, 32}, optThreadsPerBlock{32, 8};
+    dim3 baseBlocks = calc_num_blocks(baseThreadsPerBlock, img.w, img.h);
+    dim3 optBlocks = calc_num_blocks(optThreadsPerBlock, img.w, img.h);
 
     BenchResult baseBench;
     {
-        BaselineRLContext ctx{image, psf};
+        RLContext ctx{n, k, 0, baseThreadsPerBlock, baseBlocks, {n}, {n}, {n}, {k}};
+        KernelConfig cfg = get_kernel_config(ctx, img, psf);
+        init_baseline(ctx, img, psf);
         baseBench = benchmark_gpu(
-            [&] { ctx.reset(); },
-            [&] { ctx.run(iters); }
+            [&] { reset_ctx(ctx); },
+            [&] { run_baseline(cfg, iters); }
         );
-        ctx.resultToHost(out.data());
+        result_to_host(ctx, out.data());
     }
-    
     print_verify_result(verify_rl<float>(out.data(), ref, n), "BASELINE");
 
     BenchResult optBench;
     {
-        OptimizedRLContext ctx{image, psf}; 
+        RLContext ctx{n, k, 0, optThreadsPerBlock, optBlocks, {n}, {n}, {n}, {k}};
+        KernelConfig cfg = get_kernel_config(ctx, img, psf);
+        init_optimized(ctx, img, psf);
+
         optBench = benchmark_gpu(
-            [&] { ctx.reset(); },
-            [&] { ctx.run(iters); }
+            [&] { reset_ctx(ctx); },
+            [&] { run_optimized(cfg, ctx.shared_bytes, iters); }
         );
-        ctx.resultToHost(out.data());
+        result_to_host(ctx, out.data());
     }
     print_verify_result(verify_rl<float>(out.data(), ref, n), "OPTIMIZED");
 
