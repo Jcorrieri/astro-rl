@@ -17,7 +17,7 @@ void result_to_host(RLContext& ctx, float* buffer)
     ctx.est_d.copyToHost(buffer, ctx.n * sizeof(float));
 }
 
-void init_baseline(const Array2D& img, const Array2D& psf, RLContext& ctx)
+void init_baseline(RLContext& ctx, const Array2D& img, const Array2D& psf)
 {
     std::vector<float> in_data_f(ctx.n);
     std::vector<float> psf_data_f(ctx.k);
@@ -34,7 +34,7 @@ void init_baseline(const Array2D& img, const Array2D& psf, RLContext& ctx)
     ctx.psf_d.copyToDevice(psf_data_f.data(), ctx.k * sizeof(float));
 }
 
-void init_optimized(const Array2D& img, const Array2D& psf, RLContext& ctx)
+void init_optimized(RLContext& ctx, const Array2D& img, const Array2D& psf)
 {
     std::vector<float> in_data_f(ctx.n);
     std::vector<float> psf_data_f(ctx.k);
