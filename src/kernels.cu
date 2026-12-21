@@ -125,7 +125,7 @@ void init_const_mem(const float* psf_data, size_t k)
     CUDA_CHECK(cudaMemcpyToSymbol(c_psf_flipped, psf_data, bytes));
 }
 
-void run_optimized(RLConfig& cfg, size_t sharedBytes, int iters) 
+void run_optimized(KernelConfig& cfg, size_t sharedBytes, int iters) 
 {
     for (int i = 0; i < iters; ++i) {
         forward_conv_divide_opt<<<cfg.blocks, cfg.threadsPerBlock, sharedBytes>>>
@@ -197,7 +197,7 @@ __global__ void correlate_mult_base(
     est[row * width + col] *= sum;
 }
 
-void run_baseline(RLConfig& cfg, int iters)
+void run_baseline(KernelConfig& cfg, int iters)
 {
     for (int i = 0; i < iters; ++i) {
         forward_conv_divide_base<<<cfg.blocks, cfg.threadsPerBlock>>>

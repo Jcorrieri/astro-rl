@@ -13,9 +13,7 @@ struct KernelConfig {
 };
 
 void run_baseline(KernelConfig& cfg, int iters);
-
 void run_optimized(KernelConfig& cfg, size_t sharedBytes, int iters);
-
 void init_const_mem(const float* psf_data, size_t k);
 
 #endif
