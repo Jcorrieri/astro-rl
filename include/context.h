@@ -24,12 +24,12 @@ public:
     void copyToDevice(T* data, std::size_t bytes)
     {
         CUDA_CHECK(cudaMemcpy(m_ptr, data, bytes, cudaMemcpyHostToDevice));
-    };
+    }
 
     void copyToHost(T* buffer, std::size_t bytes)
     {
         CUDA_CHECK(cudaMemcpy(buffer, m_ptr, bytes, cudaMemcpyDeviceToHost));
-    };
+    }
 
     constexpr T* get() const { return m_ptr; };
 private:
