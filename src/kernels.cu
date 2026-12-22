@@ -125,17 +125,18 @@ void init_const_mem(const float* psf_data, std::size_t k)
     CUDA_CHECK(cudaMemcpyToSymbol(c_psf_flipped, psf_data, bytes));
 }
 
-void run_optimized(KernelConfig& cfg, std::size_t sharedBytes, int iters) 
+void run_optimized(KernelParams& params, std::size_t sharedBytes, int iters) 
 {
     for (int i = 0; i < iters; ++i) {
-        forward_conv_divide_opt<<<cfg.blocks, cfg.threadsPerBlock, sharedBytes>>>
-            (cfg.est_d, cfg.obs_d, cfg.scratch_d, cfg.img_w, cfg.img_h, cfg.psf_w, 
-             cfg.psf_h);
+        forward_conv_divide_opt<<<params.blocks, params.threadsPerBlock, sharedBytes>>>
+            (params.est_d, params.obs_d, params.scratch_d, params.img_w, params.img_h, 
+             params.psf_w, params.psf_h);
 
         CUDA_CHECK(cudaGetLastError());
 
-        correlate_mult_opt<<<cfg.blocks, cfg.threadsPerBlock, sharedBytes>>>
-            (cfg.scratch_d, cfg.est_d, cfg.img_w, cfg.img_h, cfg.psf_w, cfg.psf_h);
+        correlate_mult_opt<<<params.blocks, params.threadsPerBlock, sharedBytes>>>
+            (params.scratch_d, params.est_d, params.img_w, params.img_h, 
+             params.psf_w, params.psf_h);
 
         CUDA_CHECK(cudaGetLastError());
     }
@@ -197,18 +198,18 @@ __global__ void correlate_mult_base(
     est[row * width + col] *= sum;
 }
 
-void run_baseline(KernelConfig& cfg, int iters)
+void run_baseline(KernelParams& params, int iters)
 {
     for (int i = 0; i < iters; ++i) {
-        forward_conv_divide_base<<<cfg.blocks, cfg.threadsPerBlock>>>
-            (cfg.est_d, cfg.obs_d, cfg.psf_d, cfg.scratch_d, cfg.img_w, 
-             cfg.img_h, cfg.psf_w, cfg.psf_h);
+        forward_conv_divide_base<<<params.blocks, params.threadsPerBlock>>>
+            (params.est_d, params.obs_d, params.psf_d, params.scratch_d, 
+             params.img_w, params.img_h, params.psf_w, params.psf_h);
 
         CUDA_CHECK(cudaGetLastError());
 
-        correlate_mult_base<<<cfg.blocks, cfg.threadsPerBlock>>>
-            (cfg.scratch_d, cfg.psf_d, cfg.est_d, cfg.img_w, cfg.img_h, 
-             cfg.psf_w, cfg.psf_h);
+        correlate_mult_base<<<params.blocks, params.threadsPerBlock>>>
+            (params.scratch_d, params.psf_d, params.est_d, params.img_w, 
+             params.img_h, params.psf_w, params.psf_h);
 
         CUDA_CHECK(cudaGetLastError());
     }

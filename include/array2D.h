@@ -17,8 +17,8 @@ Array2D parse_array_2D(const std::string& path);
 void save_pgm(
     const std::string& path,
     int width, int height,
-    const std::vector<double>& pixels,
-    const double maxval
+    const std::vector<float>& pixels,
+    const float maxval
 );
 
 #endif

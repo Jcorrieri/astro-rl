@@ -14,6 +14,9 @@
 #include "context.h"
 #include "kernels.h"
 
+#define BASE_BLOCK_DIM dim3{32, 32}
+#define OPT_BLOCK_DIM dim3{32, 8}
+
 struct Config {
     std::string image_path;
     std::string psf_path;
@@ -100,7 +103,7 @@ void print_bench_result(const BenchResult& base, const BenchResult& opt, int ite
     std::printf("===================================================\n\n");
 }
 
-bool validate_psf(Array2D& psf, int width, int height)
+bool validate_psf(const Array2D& psf, int width, int height)
 {
     if (psf.w > width || psf.h > height) {
         std::printf("[ERROR] PSF must be smaller than source image.\n");
@@ -133,56 +136,35 @@ bool run_unit_test(
     return relerr < MAX_TOL;
 }
 
-dim3 calc_num_blocks(const dim3 threadsPerBlock, int width, int height)
-{
-    return {
-        (width + threadsPerBlock.x - 1) / threadsPerBlock.x,
-        (height + threadsPerBlock.y - 1) / threadsPerBlock.y
-    };
-}
-
-KernelConfig get_kernel_config(const RLContext& ctx, const Array2D& img, const Array2D& psf)
-{
-    return {
-        ctx.threadsPerBlock, ctx.blocks, img.w, img.h, psf.w, psf.h,
-        ctx.obs_d.get(), ctx.psf_d.get(), ctx.est_d.get(), ctx.scratch_d.get()
-    };
-}
-
 void run_benchmark(const Array2D& img, const Array2D& psf, const double* ref, int iters)
 {
     const std::size_t n = img.pixels.size();
-    const std::size_t k = psf.pixels.size();
     std::vector<float> out(n);
-
-    dim3 baseThreadsPerBlock{32, 32}, optThreadsPerBlock{32, 8};
-    dim3 baseBlocks = calc_num_blocks(baseThreadsPerBlock, img.w, img.h);
-    dim3 optBlocks = calc_num_blocks(optThreadsPerBlock, img.w, img.h);
 
     BenchResult baseBench;
     {
-        RLContext ctx{n, k, 0, baseThreadsPerBlock, baseBlocks, {n}, {n}, {n}, {k}};
-        KernelConfig cfg = get_kernel_config(ctx, img, psf);
+        RLContext ctx(img, psf, BASE_BLOCK_DIM);
+        KernelParams params = ctx.to_params();
         init_baseline(ctx, img, psf);
         baseBench = benchmark_gpu(
-            [&] { reset_ctx(ctx); },
-            [&] { run_baseline(cfg, iters); }
+            [&] { ctx.reset(); },
+            [&] { run_baseline(params, iters); }
         );
-        result_to_host(ctx, out.data());
+        ctx.result_to_host(out.data());
     }
     print_verify_result(verify_rl<float>(out.data(), ref, n), "BASELINE");
 
     BenchResult optBench;
     {
-        RLContext ctx{n, k, 0, optThreadsPerBlock, optBlocks, {n}, {n}, {n}, {k}};
-        KernelConfig cfg = get_kernel_config(ctx, img, psf);
+        RLContext ctx(img, psf, OPT_BLOCK_DIM);
+        KernelParams params = ctx.to_params();
         init_optimized(ctx, img, psf);
 
         optBench = benchmark_gpu(
-            [&] { reset_ctx(ctx); },
-            [&] { run_optimized(cfg, ctx.shared_bytes, iters); }
+            [&] { ctx.reset(); },
+            [&] { run_optimized(params, ctx.shared_bytes, iters); }
         );
-        result_to_host(ctx, out.data());
+        ctx.result_to_host(out.data());
     }
     print_verify_result(verify_rl<float>(out.data(), ref, n), "OPTIMIZED");
 
@@ -206,20 +188,22 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    Array2D img = load_pgm(config.image_path);
-    Array2D psf = parse_array_2D(config.psf_path);
+    const Array2D img = load_pgm(config.image_path);
+    const Array2D psf = parse_array_2D(config.psf_path);
     if (!validate_psf(psf, img.w, img.h)) return 1;
 
     std::printf("[INFO] Parameters:\n\tImage Size: (%d, %d), PSF size: (%d, %d), Iters: %d\n",
            img.w, img.h, psf.w, psf.h, config.iters);
 
+    // Regular execution -- launch kernel, compute results, print output
+    // --benchmark benchmark against GPU and CPU with verification
+    // --unit verify the CPU implementation
     if (config.unit_path || config.benchmark) {
         std::vector<double> ref(std::size_t(img.w) * img.h);
 
         richardson_lucy_deconv_cpu(
             img.pixels.data(), 
             psf.pixels.data(), 
-            psf.pixels.data(), // TODO: Add explicit flip fn
             ref.data(), 
             img.w,
             img.h,
@@ -234,18 +218,20 @@ int main(int argc, char** argv)
             run_benchmark(img, psf, ref.data(), config.iters);
     }
 
-    // Regular execution -- launch kernel, compute results, print output
-    // --benchmark benchmark against GPU and CPU with verification
-    // --unit verify the CPU implementation
+    std::vector<float> out(img.pixels.size());
 
-    // NOTE: Still saves CPU image
+    RLContext ctx(img, psf, OPT_BLOCK_DIM);
+    KernelParams params = ctx.to_params();
+    init_optimized(ctx, img, psf);
+    run_optimized(params, ctx.shared_bytes, config.iters);
+    ctx.result_to_host(out.data());
 
-    // std::string stem = std::filesystem::path{config.image_path}.stem().string();
-    // auto out_path = std::filesystem::path("data") / (stem + "_deconvolved.pgm");
-    //
-    // save_pgm(out_path.string(), width, height, ref, image.maxval);
-    //
-    // std::printf("[INFO] Output saved at: %s\n", out_path.string().c_str());
+    std::string stem = std::filesystem::path{config.image_path}.stem().string();
+    auto out_path = std::filesystem::path("data") / (stem + "_deconvolved.pgm");
+
+    save_pgm(out_path.string(), img.w, img.h, out, img.maxval);
+
+    std::printf("[INFO] Output saved at: %s\n", out_path.string().c_str());
 
     return 0;
 }

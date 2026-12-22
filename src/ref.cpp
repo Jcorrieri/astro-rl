@@ -34,7 +34,6 @@ void convolve_2d_cpu(
 void richardson_lucy_deconv_cpu(
     const double* __restrict__ image,
     const double* __restrict__ psf,
-    const double* __restrict__ psf_flipped,
     double* __restrict__ out,
     int width, int height, int k_width, int k_height, int iters
 )
@@ -59,8 +58,8 @@ void richardson_lucy_deconv_cpu(
             scratch_a[i] = image[i] / (scratch_a[i] + EPS);
         }
 
-        // Step 3: correction = ratio * psf_flipped
-        convolve_2d_cpu(scratch_a.data(), psf_flipped, scratch_b.data(),
+        // Step 3: correction = ratio * psf_flipped TODO: ADD FLIPPED PSF
+        convolve_2d_cpu(scratch_a.data(), psf, scratch_b.data(),
                         width, height, k_width, k_height);
 
         // Step 4: est_next = est_curr * correction

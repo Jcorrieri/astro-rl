@@ -85,8 +85,8 @@ Array2D load_pgm(const std::string& path)
 void save_pgm(
     const std::string& path,
     int width, int height,
-    const std::vector<double>& pixels,
-    const double maxval
+    const std::vector<float>& pixels,
+    const float maxval
 ) {
     if (width <= 0 || height <= 0 || pixels.size() != std::size_t(width) * height) {
         throw std::runtime_error("Invalid output dimensions or buffer");
@@ -99,8 +99,8 @@ void save_pgm(
 
     int maxval_i = static_cast<int>(maxval);
 
-    for (double pixel : pixels) {
-        double clamped = std::clamp(pixel, 0.0, maxval);
+    for (float pixel : pixels) {
+        float clamped = std::clamp(pixel, 0.0f, maxval);
         out_pixels.push_back(static_cast<std::uint8_t>(std::lround(clamped)));
     }
 

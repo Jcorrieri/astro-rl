@@ -4,7 +4,7 @@
 #include <cuda_runtime.h>
 #include "cuda_check.h"
 
-struct Array2D;
+struct Array2D; struct KernelParams;
 
 template <typename T>
 class DevicePtr {
@@ -37,13 +37,17 @@ private:
 };
 
 struct RLContext {
+    dim3 block_dim, num_blocks;
     std::size_t n, k, shared_bytes;
-    dim3 threadsPerBlock, blocks;
+    int img_w, img_h, psf_w, psf_h; 
     DevicePtr<float> obs_d, est_d, scratch_d, psf_d;
+
+    RLContext(const Array2D& img, const Array2D& psf, dim3 block_dim);
+    KernelParams to_params();
+    void reset();
+    void result_to_host(float* buffer);
 };
 
-void reset_ctx(RLContext& ctx);
-void result_to_host(RLContext& ctx, float* buffer);
 void init_baseline(RLContext& ctx, const Array2D& img, const Array2D& psf);
 void init_optimized(RLContext& ctx, const Array2D& img, const Array2D& psf);
 
