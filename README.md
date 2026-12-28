@@ -9,7 +9,7 @@ For this application, the blurred image and PSF parameters will be provided at r
 
 ### Specs
 
-C++20 CUDA compiler (nvcc)
+C++20 CUDA compiler (nvcc).\
 Makefile defaults to `ARCH=sm_86`. To rebuild for a different NVIDIA GPU, use your 
 [compute capability](https://developer.nvidia.com/cuda/gpus).
 
@@ -20,7 +20,7 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install numpy scipy pillow
 
-python gen_data.py data/nebula_01.jpg--kernel-size 15 --sigma 1 --solve
+python gen_data.py data/nebula_01.jpg --kernel-size 15 --sigma 1 --solve
 ```
 
 For more options, use `python gen_data.py -h`.
@@ -28,8 +28,7 @@ For more options, use `python gen_data.py -h`.
 ## GPU benchmark and FP64 numerical verification
 
 ```bash
-./rl_deconv /tmp/astro-rl-data/nebula_01_blurred.pgm \
-  /tmp/astro-rl-data/nebula_01_blurred.txt --iters 100 --benchmark
+./rl_deconv data/nebula_01_obs.pgm data/nebula_01_psf.npy --benchmark
 ```
 
 `--benchmark` runs both GPU paths and checks each result against the C++ FP64 CPU
