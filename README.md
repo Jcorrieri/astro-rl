@@ -1,4 +1,4 @@
-# Astro RL
+# Astro RL (Richardson-Lucy)
 
 This is a personal extension of a class project which serves as a test bench for GPU-accelerated Richardson-Lucy deconvolution. 
 Aside from several code refactors, I plan to introduce support for FITS images and develop other features down the line. 
