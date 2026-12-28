@@ -39,9 +39,9 @@ The reported speedup divides the baseline median by the optimized median.
 
 | Image (px) | Baseline (ms) | Optimized (ms) | Speedup | Baseline error | Optimized error |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `nebula_01` (450 × 450) | 19.4524 | 8.7045 | 2.23× | 5.211655e-06 | 5.211655e-06 |
-| `pillars` (1023 × 646) | 59.2246 | 26.9143 | 2.20× | 5.114431e-06 | 5.114431e-06 |
-| `stars` (735 × 750) | 49.6640 | 22.6647 | 2.19× | 6.532380e-06 | 6.532380e-06 |
+| `nebula_01` (450 × 450) | 18.0795 | 4.8867 | 3.70× | 1.548958e-06 | 1.548958e-06 |
+| `pillars` (1023 × 646) | 35.2102 | 16.7883 | 2.10× | 1.516105e-06 | 1.516105e-06 |
+| `stars` (735 × 750) | 29.1427 | 14.0687 | 2.07× | 1.486171e-06 | 1.486171e-06 |
 
 ## SciPy correctness test
 
@@ -54,9 +54,9 @@ The reported speedup divides the baseline median by the optimized median.
 
 | Image | C++ FP64 vs. SciPy relative L2 error |
 | --- | ---: |
-| `nebula_01` | 4.352783e-15 |
-| `pillars` | 4.340491e-15 |
-| `stars` | 4.429760e-15 |
+| `nebula_01` | 0.000000e+00 |
+| `pillars` | 0.000000e+00 |
+| `stars` | 0.000000e+00 |
 
 ## CLI behavior
 
