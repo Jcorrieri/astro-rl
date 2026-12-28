@@ -1,9 +1,11 @@
 # Astro RL
 
-Richardson-Lucy deconvolution is an algorithm for estimating an original source image given a blurred image observation and a known point-spread function (PSF). 
-It and its variants are widely used in astronomy, such as for space telescope image restoration, as well as in other fields. 
-The algorithm convolves the current estimation against the PSF for several iterations, an operation that naturally benefits from the parallelism of GPUs. 
-For this application, the blurred image and PSF parameters will be provided at runtime and, optionally, the deconvolved image can be saved as output.
+This is a personal extension of a class project which serves as a test bench for GPU-accelerated Richardson-Lucy deconvolution. 
+Aside from several code refactors, I plan to introduce support for FITS images and develop other features down the line. 
+All commits in this repository are my own, and the provided `REPORT.pdf` breaks down the original contributions. 
+
+NOTE: The REPORT.pdf was written using measurements on different GPUs with an older program version. Current speedup and timing values
+are those seen in this README.
 
 ## Build and generate inputs
 
