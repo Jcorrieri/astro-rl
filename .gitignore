@@ -8,8 +8,8 @@ sync.sh
 .clangd
 rl_deconv
 data/*.pgm
-data/[^(nebula_01)]*.pgm
 data/[^(nebula_01)]*.npy
+data/[^(nebula_01|stars|pillars)]*.jpg
 data/*.fits
 *.csv
 compile_commands.json
