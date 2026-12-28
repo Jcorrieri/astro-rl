@@ -1,6 +1,7 @@
 #ifndef CUDA_IMG_PROC_ARRAY2D_H
 #define CUDA_IMG_PROC_ARRAY2D_H
 
+#include <span>
 #include <vector>
 #include <string>
 
@@ -10,10 +11,9 @@ struct Array2D {
     std::vector<double> pixels;
 };
 
-Array2D load_pgm(const std::string& path);
+Array2D load_array_2d(const std::span<const std::byte> buffer);
 
-Array2D parse_array_2D(const std::string& path);
-
+void save_fits();
 void save_pgm(
     const std::string& path,
     int width, int height,

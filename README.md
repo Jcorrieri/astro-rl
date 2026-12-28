@@ -19,10 +19,9 @@ python gen_data.py data/nebula_01.jpg -o /tmp/astro-rl-data \
   --kernel-size 15 --sigma 2 --solve --iters 100
 ```
 
-The generator writes `<stem>_blurred.pgm` (8-bit binary grayscale) and `<stem>_blurred.txt`
-(the Gaussian PSF). With `--solve`, it also writes `<stem>_deconvolved_ref.txt` using the
-same quantized pixels stored in the PGM. Both text arrays start with `<width> <height>`
-followed by row-major values. The generator defaults to a 15 × 15 kernel and sigma 2.
+The generator writes `<stem>_obs.pgm` (8-bit binary grayscale) and `<stem>_psf.npy`
+(the Gaussian PSF). With `--solve`, it also writes `<stem>_ref.npy` using the
+same quantized pixels stored in the PGM. The generator defaults to a 15 × 15 kernel and sigma 2.
 Use `--add-noise` to add Poisson noise, with `--seed` to control reproducibility
 (default `42`).
 

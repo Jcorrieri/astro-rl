@@ -1,12 +1,14 @@
 #include <charconv>
 #include <cstdio>
+#include <exception>
 #include <filesystem>
+#include <fstream>
 #include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
-#include "array2D.h"
+#include "image.h"
 #include "ref.h"
 #include "verify.h"
 #include "benchmark.h"
@@ -23,23 +25,6 @@ struct Config {
     std::optional<std::string> unit_path;
     bool benchmark = false;
 };
-
-void print_help(std::FILE* stream)
-{
-    std::fputs(
-        "usage: rl_deconv input.pgm psf.txt [options]\n"
-        "\n"
-        "  input.pgm        Observed image in PGM format.\n"
-        "  psf.txt          PSF kernel as <width> <height> followed by FP64 values.\n"
-        "\n"
-        "Options:\n"
-        "  --iters <int>    Richardson-Lucy iteration count (default: 30).\n"
-        "  --unit <path>    Compare CPU output against a text file formatted like psf.txt.\n"
-        "  --benchmark      Report kernel timing statistics and optimized speedup over baseline.\n"
-        "  --help           Show this help.\n",
-        stream
-    );
-}
 
 Config parse_arguments(const std::vector<std::string_view>& args)
 {
@@ -81,6 +66,57 @@ Config parse_arguments(const std::vector<std::string_view>& args)
     return config;
 }
 
+std::vector<std::byte> read_file_as_buf(const std::string& path)
+{
+    std::ifstream file(path, std::ios::binary | std::ios::ate);
+    if (!file)
+        throw std::runtime_error("Failed to open file");
+
+    const auto size = file.tellg();
+    if (size < 0)
+        throw std::runtime_error("Failed to determine file size");
+
+    std::vector<std::byte> buffer(static_cast<std::size_t>(size));
+    file.seekg(0);
+
+    if (!file.read(reinterpret_cast<char*>(buffer.data()), size))
+        throw std::runtime_error("Failed to read file");
+
+    return buffer;
+}
+
+bool validate_psf(const Array2D& psf, int width, int height)
+{
+    if (psf.w > width || psf.h > height) {
+        std::printf("[ERROR] PSF must be smaller than source image.\n");
+        return false;
+    }
+
+    if (psf.w <= 0 || psf.h <= 0 || psf.w % 2 == 0 || psf.h % 2 == 0) {
+        std::printf("[ERROR] Invalid PSF dimensions: %d, %d\n", psf.w, psf.h);
+        return false;
+    }
+
+    return true;
+}
+
+void print_help(std::FILE* stream)
+{
+    std::fputs(
+        "usage: rl_deconv input.pgm psf.txt [options]\n"
+        "\n"
+        "  input.pgm        Observed image in PGM format.\n"
+        "  psf.npy          FP64 .npy format file\n"
+        "\n"
+        "Options:\n"
+        "  --iters <int>    Richardson-Lucy iteration count (default: 30).\n"
+        "  --unit <path>    Compare CPU output against a text file formatted like psf.txt.\n"
+        "  --benchmark      Report kernel timing statistics and optimized speedup over baseline.\n"
+        "  --help           Show this help.\n",
+        stream
+    );
+}
+
 void print_bench_result(const BenchResult& base, const BenchResult& opt, int iters)
 {
     std::printf("\n");
@@ -102,35 +138,23 @@ void print_bench_result(const BenchResult& base, const BenchResult& opt, int ite
     std::printf("===================================================\n\n");
 }
 
-bool validate_psf(const Array2D& psf, int width, int height)
-{
-    if (psf.w > width || psf.h > height) {
-        std::printf("[ERROR] PSF must be smaller than source image.\n");
-        return false;
-    }
-
-    if (psf.w <= 0 || psf.h <= 0 || psf.w % 2 == 0 || psf.h % 2 == 0) {
-        std::printf("[ERROR] Invalid PSF dimensions");
-        return false;
-    }
-
-    return true;
-}
-
 bool run_unit_test(
     const std::string& unit_path, 
     const double* cpu_out,
     int width, 
     int height
 ) {
-    Array2D unit_ref = parse_array_2D(unit_path);
-
+    Array2D unit_ref = load_array_2d(read_file_as_buf(unit_path));
     if (unit_ref.w != width && unit_ref.h != height) {
         std::printf("Supplied reference dimensions do not match source.\n");
         return false;
     }
 
-    double relerr = verify_rl<double>(cpu_out, unit_ref.pixels.data(), width * height);
+    std::vector<float> cpu_out_f(width * height);
+    for (std::size_t i{}; i < width * height; ++i)
+        cpu_out_f[i] = static_cast<float>(cpu_out[i]);
+
+    double relerr = verify_rl(cpu_out_f.data(), unit_ref.pixels.data(), width * height);
     print_verify_result(relerr, "UNIT");
     return relerr < MAX_TOL;
 }
@@ -151,7 +175,7 @@ void run_benchmark(const Array2D& img, const Array2D& psf, const double* ref, in
         );
         ctx.result_to_host(out.data());
     }
-    print_verify_result(verify_rl<float>(out.data(), ref, n), "BASELINE");
+    print_verify_result(verify_rl(out.data(), ref, n), "BASELINE");
 
     BenchResult optBench;
     {
@@ -165,7 +189,7 @@ void run_benchmark(const Array2D& img, const Array2D& psf, const double* ref, in
         );
         ctx.result_to_host(out.data());
     }
-    print_verify_result(verify_rl<float>(out.data(), ref, n), "OPTIMIZED");
+    print_verify_result(verify_rl(out.data(), ref, n), "OPTIMIZED");
 
     print_bench_result(baseBench, optBench, iters);
 }
@@ -179,16 +203,17 @@ int main(int argc, char** argv)
     }
 
     Config config;
+    Array2D img, psf;
     try {
         config = parse_arguments(args);
-    } catch (const std::invalid_argument& error) {
+        img = load_array_2d(read_file_as_buf(config.image_path));
+        psf = load_array_2d(read_file_as_buf(config.psf_path));
+    } catch (const std::exception& error) {
         std::fprintf(stderr, "%s\n", error.what());
         print_help(stderr);
         return 1;
     }
 
-    const Array2D img = load_pgm(config.image_path);
-    const Array2D psf = parse_array_2D(config.psf_path);
     if (!validate_psf(psf, img.w, img.h)) return 1;
 
     std::printf("[INFO] Parameters:\n\tImage Size: (%d, %d), PSF size: (%d, %d), Iters: %d\n",

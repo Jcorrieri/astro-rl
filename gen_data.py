@@ -12,7 +12,7 @@ def gaussian_blur_iso(size: int, sigma: float) -> np.ndarray:
     if sigma <= 0.0:
         raise ValueError("Sigma must be positive")
 
-    x = np.arange(-(size // 2), (size // 2) + 1, dtype=np.float32)
+    x = np.arange(-(size // 2), (size // 2) + 1, dtype=np.float64)
     xx, yy = np.meshgrid(x, x)
     psf = np.exp(-(xx**2 + yy**2) / (2.0 * sigma**2))
     psf /= np.sum(psf)
@@ -32,7 +32,7 @@ def read_image(img_path: str) -> np.ndarray:
     if img.size[0] < 64 or img.size[1] < 64:
         raise ValueError(f"Image must be at least 64x64 pixels (got {img.size})")
 
-    return np.array(img, dtype=np.float32)
+    return np.array(img, dtype=np.float64)
 
 
 def solve(blurred: np.ndarray, psf: np.ndarray, iters: int = 30, mode: str = "symm"):
@@ -50,8 +50,7 @@ def solve(blurred: np.ndarray, psf: np.ndarray, iters: int = 30, mode: str = "sy
 def save_array(path: Path, arr: np.ndarray) -> None:
     if arr.ndim != 2:
         raise ValueError(f"arr must be 2D (got shape {arr.shape})")
-    h, w = arr.shape
-    np.savetxt(path, arr, fmt="%.17g", header=f"{w} {h}", comments="")
+    np.save(path, arr)
 
 
 def main() -> None:
@@ -77,7 +76,7 @@ def main() -> None:
 
     if args.add_noise:
         rng = np.random.default_rng(args.seed)
-        blurred = rng.poisson(np.clip(blurred, 0, None)).astype(np.float32)
+        blurred = rng.poisson(np.clip(blurred, 0, None)).astype(np.float64)
 
     out_arr = np.clip(np.rint(blurred), 0, 255).astype(np.uint8)
     out_img = Image.fromarray(out_arr, mode="L")
@@ -86,8 +85,8 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     stem = PureWindowsPath(args.filename).stem
-    out_path = out_dir / f"{stem}_blurred.pgm"
-    psf_path = out_dir / f"{stem}_blurred.txt"
+    out_path = out_dir / f"{stem}_obs.pgm"
+    psf_path = out_dir / f"{stem}_psf.npy"
 
     print(f"[LOG] Saving image to: {out_path}")
     out_img.save(out_path)
@@ -96,14 +95,12 @@ def main() -> None:
     save_array(psf_path, psf)
 
     if args.solve:
-        out_path = out_dir / f"{stem}_deconvolved_ref.txt";
+        out_path = out_dir / f"{stem}_ref.npy";
         solved = solve(out_arr, psf, args.iters)
 
         print(f"[LOG] Saving solved reference to: {out_path}")
 
         save_array(out_path, solved)
-
-    print("[LOG] Image and PSF saved successfully")
 
 
 if __name__ == "__main__":

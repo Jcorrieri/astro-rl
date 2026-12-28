@@ -1,8 +1,9 @@
 #include <cstdio>
 #include <stdexcept>
+#include <vector>
 #include "context.h"
 #include "kernels.h"
-#include "array2D.h"
+#include "image.h"
 
 RLContext::RLContext(const Array2D& img, const Array2D& psf, dim3 block_dim)
     : block_dim(block_dim), n(img.w * img.h), k(psf.w * psf.h), img_w(img.w), 

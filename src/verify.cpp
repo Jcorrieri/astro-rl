@@ -5,8 +5,7 @@
 #include <limits>
 #include "verify.h"
 
-template <typename T>
-double verify_rl(const T* got, const double* ref, std::size_t size)
+double verify_rl(const float* got, const double* ref, std::size_t size)
 {
     double diff_sq_sum = 0.0;
     double ref_sq_sum = 0.0;
@@ -36,6 +35,3 @@ void print_verify_result(double relerr, const char* module) {
     const char* result = relerr < MAX_TOL ? "PASSED" : "FAILED";
     std::printf("[DEBUG] VERIFY %s %s | diff: %e, tol: %e\n", module, result, relerr, MAX_TOL);
 }
-
-template double verify_rl<float>(const float* got, const double* ref, std::size_t size);
-template double verify_rl<double>(const double* got, const double* ref, std::size_t size);
