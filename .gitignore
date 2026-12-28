@@ -7,8 +7,9 @@
 sync.sh
 .clangd
 rl_deconv
-data/*.txt
 data/*.pgm
+data/[^(nebula_01)]*.pgm
+data/[^(nebula_01)]*.npy
 data/*.fits
 *.csv
 compile_commands.json
