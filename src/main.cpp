@@ -2,7 +2,6 @@
 #include <cstdio>
 #include <exception>
 #include <filesystem>
-#include <fstream>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -66,25 +65,6 @@ Config parse_arguments(const std::vector<std::string_view>& args)
     return config;
 }
 
-std::vector<std::byte> read_file_as_buf(const std::string& path)
-{
-    std::ifstream file(path, std::ios::binary | std::ios::ate);
-    if (!file)
-        throw std::runtime_error("Failed to open file");
-
-    const auto size = file.tellg();
-    if (size < 0)
-        throw std::runtime_error("Failed to determine file size");
-
-    std::vector<std::byte> buffer(static_cast<std::size_t>(size));
-    file.seekg(0);
-
-    if (!file.read(reinterpret_cast<char*>(buffer.data()), size))
-        throw std::runtime_error("Failed to read file");
-
-    return buffer;
-}
-
 bool validate_psf(const Array2D& psf, int width, int height)
 {
     if (psf.w > width || psf.h > height) {
@@ -144,7 +124,7 @@ bool run_unit_test(
     int width, 
     int height
 ) {
-    Array2D unit_ref = load_array_2d(read_file_as_buf(unit_path));
+    Array2D unit_ref = load_image(unit_path);
     if (unit_ref.w != width && unit_ref.h != height) {
         std::printf("Supplied reference dimensions do not match source.\n");
         return false;
@@ -206,8 +186,8 @@ int main(int argc, char** argv)
     Array2D img, psf;
     try {
         config = parse_arguments(args);
-        img = load_array_2d(read_file_as_buf(config.image_path));
-        psf = load_array_2d(read_file_as_buf(config.psf_path));
+        img = load_image(config.image_path);
+        psf = load_image(config.psf_path);
     } catch (const std::exception& error) {
         std::fprintf(stderr, "%s\n", error.what());
         print_help(stderr);

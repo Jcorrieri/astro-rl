@@ -1,16 +1,10 @@
 #include <algorithm>
-#include <bit>
+#include <array>
 #include <cassert>
 #include <cctype>
-#include <charconv>
 #include <cmath>
-#include <concepts>
 #include <cstdio>
 #include <iostream>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <type_traits>
 #include <utility>
 #include <climits>
 #include <cstddef>
@@ -20,184 +14,114 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include <CCfits/CCfits>
 #include "image.h"
 
 #define FITS_MAGIC_BYTES 9
+#define FITS_MAGIC_STR "SIMPLE  ="
 #define NPY_MAGIC_BYTES 6
+#define NPY_MAGIC_STR "\x93NUMPY"
 #define PGM_MAGIC_BYTES 2
+#define PGM_MAGIC_STR "P5"
 
-class Reader {
-public:
-    explicit Reader(const std::span<const std::byte> buffer) : m_buffer(buffer) {}
+Array2D load_pgm(std::ifstream& stream)
+{
+    // Parse and validate the text header.
+    std::string format(PGM_MAGIC_BYTES, '\0');
+    int width = 0, height = 0;
+    double maxval = 0;
+    if (!(stream >> format >> width >> height >> maxval))
+        throw std::runtime_error{"Failed to parse PGM metadata"};
+    if (format != PGM_MAGIC_STR || maxval != 255 || width <= 0 || height <= 0) 
+        throw std::runtime_error{"Invalid PGM image metadata"};
 
-    std::optional<std::span<const std::byte>> read_n(const std::size_t n) 
-    {
-        if (m_buffer.size() < n) return std::nullopt;    
-        auto out = m_buffer.first(n);
-        m_buffer = m_buffer.subspan(n);
-        return out;
+    // Consume exactly the converter's header newline.
+    // All subsequent bytes are pixel values, even if they look like whitespace.
+    char separator;
+    if (!stream.get(separator) || separator != '\n')
+        throw std::runtime_error{"Expected newline after PGM header"};
+
+    std::array<std::uint8_t, 4096> raw;
+    std::vector<double> pixels(std::size_t(width) * height);
+
+    for (std::size_t offset{}; offset < pixels.size();) {
+        std::size_t count = std::min(raw.size(), pixels.size() - offset);
+
+        if (!stream.read(reinterpret_cast<char*>(raw.data()), count))
+            throw std::runtime_error("Pixel read failed");
+
+        std::copy_n(raw.begin(), count, pixels.begin() + offset);
+        offset += count;
     }
 
-    template <std::integral T>
-    std::optional<T> read(std::endian order = std::endian::little)
-    {
-        auto src = read_n(sizeof(T));
-        if (!src) return std::nullopt;
+    if (stream.fail()) 
+        throw std::runtime_error{"Incomplete pixel data"};
 
-        using U = std::make_unsigned_t<T>; // Ensure type is unsigned -- largest range
-        U out = 0;
-
-        for (std::size_t i{0}; i < sizeof(T); ++i) {
-            std::size_t shift = 8 * 
-                (order == std::endian::big ? sizeof(T) - i - 1 : i);
-            out |= static_cast<U>(std::to_integer<U>((*src)[i]) << shift);  // to_integer: byte enum -> number (allows shifting)
-        }
-
-        m_num_bytes_read += sizeof(out);
-
-        return static_cast<T>(out);
-    }
-
-    std::size_t num_bytes_read() const { return m_num_bytes_read; }
-    std::span<const std::byte> get_buffer() const { return m_buffer; }
-private:
-    std::span<const std::byte> m_buffer;
-    std::size_t m_num_bytes_read{};
-};
-
-namespace {
-    void in_place_subspan(std::span<const std::byte>& s, std::size_t offset)
-    {
-        if (offset > s.size())
-            throw std::out_of_range("subspan out of range");
-        s = s.subspan(offset);
-    }
-
-    std::string_view to_string_view(std::span<const std::byte> bytes) 
-    {
-        return {reinterpret_cast<const char*>(bytes.data()), bytes.size()};
-    }
-
-    std::optional<int> parse_int(std::span<const std::byte>& buf)
-    {
-        int value{};
-
-        while (!buf.empty() && std::isspace(std::to_integer<int>(buf.front()))) // ignore leading whitespace
-            buf = buf.subspan(1);
-
-        auto first = reinterpret_cast<const char*>(buf.data());
-        auto last = first + buf.size();
-
-        auto [ptr, ec] = std::from_chars(
-            first,
-            last,
-            value
-        );
-        if (ec != std::errc{}) return std::nullopt;
-
-        buf = buf.subspan(static_cast<std::size_t>(ptr - first));
-        return value;
-    }
-
-    Array2D load_pgm(std::span<const std::byte> buf)
-    {
-        if (to_string_view(buf.first(PGM_MAGIC_BYTES)) != "P5")
-            throw std::runtime_error("Failed to parse PGM header: Unknown magic number");
-
-        in_place_subspan(buf, PGM_MAGIC_BYTES);
-        in_place_subspan(buf, buf.front() == std::byte{'\r'} ? 2 : 1);
-
-        int width, height, maxval;
-        if (auto parsed = parse_int(buf))
-            width = *parsed;
-        if (auto parsed = parse_int(buf))
-            height = *parsed;
-        if (auto parsed = parse_int(buf))
-            maxval = *parsed;
-
-        if (maxval != 255 || width <= 0 || height <= 0) 
-            throw std::runtime_error("Invalid PGM image metadata.");
-
-        // Consume exactly the converter's header newline.
-        // All subsequent bytes are pixel values, even if they look like whitespace.
-        if (buf.front() == std::byte{'\r'}) in_place_subspan(buf, 1);
-        if (buf.front() != std::byte{'\n'})
-            throw std::runtime_error("Expected newline after PGM header");
-
-        in_place_subspan(buf, 1);
-
-        Reader r{buf};
-        std::vector<std::uint8_t> pixels_u(std::size_t(width) * height);
-        for (std::size_t i{}; i < pixels_u.size(); ++i)
-            if (auto p = r.read<std::uint8_t>())
-                pixels_u[i] = *p;
-
-        if (r.num_bytes_read() != pixels_u.size() * sizeof(std::uint8_t)) 
-            throw std::runtime_error("Failed to parse PGM binary data");
-
-        std::vector<double> pixels_f64;
-        pixels_f64.reserve(std::size_t(width) * height);
-        double maxval_f64 = static_cast<double>(maxval);
-
-        for (std::uint8_t pixel : pixels_u) 
-            pixels_f64.push_back(static_cast<double>(pixel));
-
-        return Array2D{width, height, maxval_f64, std::move(pixels_f64)};
-    }
-
-    Array2D load_npy(std::span<const std::byte> buffer)
-    {
-        if (to_string_view(buffer.first(NPY_MAGIC_BYTES)) != "\x93NUMPY")
-            throw std::runtime_error("Failed to parse NumPy header: Unknown magic number");
-
-        Reader r{buffer};
-        r.read_n(NPY_MAGIC_BYTES + 2); // skip magic and version data
-
-        std::uint16_t header_len{}; // numpy specifies this type
-        if (auto len = r.read<std::uint16_t>())
-            header_len = *len;
-        if (header_len == 0)
-            throw std::runtime_error("HEADER_LEN is zero");
-
-        std::string_view header = to_string_view(r.get_buffer().first(header_len));
-        std::size_t shape = header.find("(", header.find("shape"));
-        std::size_t comma = header.find(",", shape);
-
-        int height = std::stoi(header.substr(shape + 1).data());  // shape[0] == h
-        int width = std::stoi(header.substr(comma + 1).data());   // shape[1] == w
-        if (width < 0 || height < 0 || width > INT_MAX || height > INT_MAX)
-            throw std::runtime_error("Invalid width or height in file.");
-
-        r.read_n(header_len); // consume header and newline
-
-        double maxval = 0.0f;
-        std::vector<double> data(static_cast<std::size_t>(width) * height);
-        std::size_t non_data_bytes = r.num_bytes_read();
-        for (std::size_t i{}; i < data.size(); ++i) {
-            if (auto p = r.read<std::uint64_t>()) {
-                data[i] = std::bit_cast<double>(*p);
-                maxval = std::max(maxval, data[i]);
-            } 
-        }
-
-        if (r.num_bytes_read() != data.size() * sizeof(double) + non_data_bytes)
-            throw std::runtime_error("Unexpected EOF or bad double in psf");
-        
-        return {width, height, maxval, std::move(data)};
-    }
+    return Array2D{width, height, maxval, std::move(pixels)};
 }
 
-Array2D load_array_2d(std::span<const std::byte> buffer)
+Array2D load_npy(std::ifstream& stream, float version = 1.0)
 {
-    if (buffer.size() < FITS_MAGIC_BYTES) throw std::runtime_error("Buffer has invalid length.");
+    std::string magic(NPY_MAGIC_BYTES, '\0');
+    stream.read(magic.data(), NPY_MAGIC_BYTES);
+    if (magic != NPY_MAGIC_STR) throw std::runtime_error{"Invalid magic string"};
 
-    auto magic = to_string_view(buffer.first(FITS_MAGIC_BYTES));
+    stream.ignore(2); // skip version data (2 bytes)
+    
+    int header_len{}; // numpy specifies this type
+    stream.read(
+        reinterpret_cast<char*>(&header_len),
+        version == 1.0 ? sizeof(std::uint16_t) : sizeof(int)
+    );
+    if (header_len == 0)
+        throw std::runtime_error{"HEADER_LEN is zero"};
 
-    if (magic.substr(0, PGM_MAGIC_BYTES) == "P5") return load_pgm(buffer); // Load PGM
-    else if (magic.substr(0, NPY_MAGIC_BYTES) == "\x93NUMPY") return load_npy(buffer);
-    else if (magic == "SIMPLE  =") return {}; // Load FITS
+    std::string header(header_len, '\0');
+    stream.read(header.data(), header_len);
 
-    throw std::runtime_error("Buffer format is not supported.");
+    std::size_t shape_key = header.find("shape");
+    if (shape_key == std::string::npos)
+        throw std::runtime_error{"Missing shape in header"};
+
+    std::size_t lparen = header.find('(', shape_key);
+    std::size_t comma  = header.find(',', lparen);
+    std::size_t rparen = header.find(')', comma);
+    if (lparen == std::string::npos || comma == std::string::npos || rparen == std::string::npos)
+        throw std::runtime_error{"Malformed shape tuple"};
+
+    // Check it is 2D (no second comma before ')')
+    if (header.find(',', comma + 1) < rparen)
+        throw std::runtime_error{"Expected 2D array"};
+
+    int height = std::stoi(header.substr(lparen + 1, comma - lparen - 1));
+    int width  = std::stoi(header.substr(comma + 1, rparen - comma - 1));
+    if (width <= 0 || height <= 0)
+        throw std::runtime_error{"Invalid width or height in file"};
+
+    std::vector<double> data(static_cast<std::size_t>(width) * height);
+    if (!stream.read(reinterpret_cast<char*>(data.data()), data.size() * sizeof(double)))
+        throw std::runtime_error("Pixel read failed");
+
+    double maxval = *std::max_element(data.begin(), data.end());
+
+    return {width, height, maxval, std::move(data)};
+}
+
+Array2D load_image(const std::string& path)
+{
+    std::ifstream file(path, std::ios::binary);
+
+    std::string magic(FITS_MAGIC_BYTES, '\0');
+    file.read(magic.data(), FITS_MAGIC_BYTES);
+    if (file.fail()) throw std::runtime_error{"Buffer has invalid length."};
+
+    file.seekg(0);
+
+    if (magic.substr(0, PGM_MAGIC_BYTES) == PGM_MAGIC_STR) return load_pgm(file); // Load PGM
+    else if (magic.substr(0, NPY_MAGIC_BYTES) == NPY_MAGIC_STR) return load_npy(file);
+    else if (magic == FITS_MAGIC_STR) return {}; // Load FITS
+
+    throw std::runtime_error{"Buffer format is not supported."};
 }
 
 void save_pgm(
@@ -207,7 +131,7 @@ void save_pgm(
     const float maxval
 ) {
     if (width <= 0 || height <= 0 || pixels.size() != std::size_t(width) * height) 
-        throw std::runtime_error("Invalid output dimensions or buffer");
+        throw std::runtime_error{"Invalid output dimensions or buffer"};
 
     std::vector<std::uint8_t> out_pixels;
     out_pixels.reserve(std::size_t(width) * height);
@@ -229,5 +153,5 @@ void save_pgm(
 
     file.close();
     if (!file) 
-        throw std::runtime_error("Cannot write image: " + path);
+        throw std::runtime_error{"Cannot write image: " + path};
 }
