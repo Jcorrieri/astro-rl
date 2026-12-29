@@ -1,31 +1,70 @@
 # Astro RL (Richardson-Lucy)
 
 This is a personal extension of a class project which serves as a test bench for GPU-accelerated Richardson-Lucy deconvolution. 
-Aside from several code refactors, I plan to introduce support for FITS images and develop other features down the line. 
-All commits in this repository are my own, and the provided `REPORT.pdf` breaks down the original contributions. 
+Aside from several code refactors, I have introduced basic [FITS (Flexible Image Transport System)](https://science.data.nasa.gov/fits) support.
+All commits in this repository are my own, and the provided `REPORT.pdf` breaks down the original contributions and analysis. 
 
-NOTE: The REPORT.pdf was written using measurements on different GPUs with an older program version. Current speedup and timing values
-are those seen in this README.
+## Quick Start
 
-## Build and generate inputs
+You can access a read-only notebook for use with a GPU-enabled session in
+[Google Colab](https://colab.research.google.com/drive/166q_Y9tu_JyzJI-NIPLuKYgwQeaCTj7b).
 
-### Specs
+## Local Project Setup
 
-C++20 CUDA compiler (nvcc).\
-Makefile defaults to `ARCH=sm_86`. To rebuild for a different NVIDIA GPU, use your 
-[compute capability](https://developer.nvidia.com/cuda/gpus).
+### System Requirements
 
+A C++20 CUDA compiler (nvcc).\
+An NVIDIA GPU. The Makefile defaults to `ARCH=sm_86`. To rebuild for a different NVIDIA GPU, pass your 
+[compute capability](https://developer.nvidia.com/cuda/gpus) in as a compilation flag.
 
+e.g., 
 ```bash
-make
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install numpy scipy pillow
-
-python gen_data.py data/nebula_01.jpg --kernel-size 15 --sigma 1 --solve
+make ARCH=sm_75
 ```
 
-For more options, use `python gen_data.py -h`.
+This project was compiled and tested on Ubuntu 24.04 only. Compilation should work on 
+most POSIX-compliant systems, but windows support has not been tested.
+
+### Environment Setup
+
+Install Conda and a compatible NVIDIA driver, then run these commands from the repository root.
+
+```bash
+conda create -n astro-rl --override-channels -c conda-forge \
+    python=3.12 astropy numpy pillow matplotlib scipy \
+    cuda-toolkit cxx-compiler make ccfits cfitsio
+conda activate astro-rl
+make
+```
+
+In each new shell, run `conda activate astro-rl` before building or running the project.
+For GPUs other than the default `sm_86` target, set `ARCH` as described under System Requirements.
+
+#### Dependencies
+
+**C++ and CUDA**
+
+- The NVIDIA CUDA Toolkit provides `nvcc` to compile kernels and the CUDA runtime to launch
+  them, manage GPU memory, and time benchmarks.
+- A C++20 host compiler builds the CPU reference solver and host code through `nvcc`.
+- GNU Make runs the build and links the executable.
+- [CCfits](https://heasarc.gsfc.nasa.gov/fitsio/ccfits/) provides the C++ interface to FITS files.
+- CFITSIO performs the underlying FITS file operations for CCfits.
+
+**Python**
+
+- Python runs the data generation and image viewing scripts.
+- [Astropy](https://www.astropy.org/) reads FITS files and normalizes images for display.
+- NumPy handles image arrays and saves test data in `.npy` format.
+- Pillow loads source images for test data generation.
+- Matplotlib displays images in `scripts/viewer.py`.
+- SciPy provides the 2D convolution used to generate reference solutions for correctness tests.
+
+#### Building without Conda
+
+The Makefile looks for CCfits and CFITSIO headers in `$(PREFIX)/include` and libraries in
+`$(PREFIX)/lib`. It defaults to `PREFIX=$(CONDA_PREFIX)`. For a system installation under
+`/usr/local`, run `make PREFIX=/usr/local`.
 
 ## GPU benchmark and FP64 numerical verification
 
@@ -60,7 +99,40 @@ The reported speedup divides the baseline median by the optimized median.
 | `pillars` | 0.000000e+00 |
 | `stars` | 0.000000e+00 |
 
-## CLI behavior
+## FITS Support
 
-Both the generator's reference solve and `rl_deconv` default to 30 iterations.
-Run `./rl_deconv --help` for the supported options. 
+This project has basic support for synthetically generated image observations given FITS files.
+
+```
+$ python ./scripts/gen_data.py ./data/M51.fits --img-type fits
+```
+
+The output files can then be used in the C++/CUDA application:
+
+```
+$ ./rl_deconv ./data/M51_obs.fits ./data/M51_psf.npy
+```
+
+### Output Format
+
+While this project primarily serves as a GPU optimization benchmark, the result of the 
+deconvolution is saved as a fits file, e.g., `./data/M51_obs_out.fits`.
+
+Any two fits files can be viewed and compared using:
+
+```
+$ ./scripts/viewer.py ./data/M51_obs.fits ./data/M51_obs_out.fits
+```
+
+## Limitations
+
+- FITS images are normalized using min-max scaling to a \[0,1\] range to remove negative values, changing the intensity
+scale from the original data.
+- Only centered (odd-width), spatially-invariant PSFs have been tested, specifically a symmetric Gaussian blur.
+- Benchmarks and verification were run without added Poisson noise, though the feature is supported.
+- Partial file loading is not yet implemented, and the kernels each require three buffers for working with the source image, making 
+the workload memory-intensive. This restricts the size of supported images. 
+
+## Future Work
+
+See the Project Scope issue.

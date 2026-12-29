@@ -130,11 +130,7 @@ bool run_unit_test(
         return false;
     }
 
-    std::vector<float> cpu_out_f(width * height);
-    for (std::size_t i{}; i < width * height; ++i)
-        cpu_out_f[i] = static_cast<float>(cpu_out[i]);
-
-    double relerr = verify_rl(cpu_out_f.data(), unit_ref.pixels.data(), width * height);
+    double relerr = verify_rl<double>(cpu_out, unit_ref.pixels.data(), width * height);
     print_verify_result(relerr, "UNIT");
     return relerr < MAX_TOL;
 }
@@ -155,7 +151,7 @@ void run_benchmark(const Array2D& img, const Array2D& psf, const double* ref, in
         );
         ctx.result_to_host(out.data());
     }
-    print_verify_result(verify_rl(out.data(), ref, n), "BASELINE");
+    print_verify_result(verify_rl<float>(out.data(), ref, n), "BASELINE");
 
     BenchResult optBench;
     {
@@ -169,7 +165,7 @@ void run_benchmark(const Array2D& img, const Array2D& psf, const double* ref, in
         );
         ctx.result_to_host(out.data());
     }
-    print_verify_result(verify_rl(out.data(), ref, n), "OPTIMIZED");
+    print_verify_result(verify_rl<float>(out.data(), ref, n), "OPTIMIZED");
 
     print_bench_result(baseBench, optBench, iters);
 }
