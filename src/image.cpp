@@ -1,3 +1,4 @@
+#include <CCfits/CCfits.h>
 #include <algorithm>
 #include <array>
 #include <cassert>
@@ -13,6 +14,7 @@
 #include <fstream>
 #include <stdexcept>
 #include <string>
+#include <valarray>
 #include <vector>
 #include <CCfits/CCfits>
 #include "image.h"
@@ -107,6 +109,32 @@ Array2D load_npy(std::ifstream& stream, float version = 1.0)
     return {width, height, maxval, std::move(data)};
 }
 
+Array2D load_fits(const std::string& path)
+{
+    CCfits::FITS file(path, CCfits::Read);
+    auto& hdu = file.pHDU();
+
+    if (hdu.axes() != 2)
+        throw std::runtime_error{"Expected 2D image dimensions in pHDU"};
+
+    int width = hdu.axis(0);
+    int height = hdu.axis(1);
+
+    std::valarray<double> raw;
+    hdu.read(raw);
+
+    // TODO: Single-buffer using CFITSIO
+    std::vector<double> pixels(
+        std::begin(raw),
+        std::end(raw)
+    );
+
+    if (raw.min() < 0)
+        throw std::runtime_error{"FITS image cannot have negative pixel data"};
+
+    return {width, height, raw.max(), pixels};
+}
+
 Array2D load_image(const std::string& path)
 {
     std::ifstream file(path, std::ios::binary);
@@ -117,11 +145,25 @@ Array2D load_image(const std::string& path)
 
     file.seekg(0);
 
-    if (magic.substr(0, PGM_MAGIC_BYTES) == PGM_MAGIC_STR) return load_pgm(file); // Load PGM
+    if (magic.substr(0, PGM_MAGIC_BYTES) == PGM_MAGIC_STR) return load_pgm(file); 
     else if (magic.substr(0, NPY_MAGIC_BYTES) == NPY_MAGIC_STR) return load_npy(file);
-    else if (magic == FITS_MAGIC_STR) return {}; // Load FITS
+    else if (magic == FITS_MAGIC_STR) return load_fits(path);
 
     throw std::runtime_error{"Buffer format is not supported."};
+}
+
+void save_fits(
+    const std::string& path,
+    const std::vector<float>& pixels,
+    long width, long height
+) {
+    long axes[] = {width, height};
+
+    CCfits::FITS file(path, FLOAT_IMG, 2, axes);
+
+    std::valarray<float> data(pixels.data(), pixels.size());
+
+    file.pHDU().write(1, data.size(), data);
 }
 
 void save_pgm(
@@ -155,3 +197,7 @@ void save_pgm(
     if (!file) 
         throw std::runtime_error{"Cannot write image: " + path};
 }
+
+void save_fits(
+
+) {};

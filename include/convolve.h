@@ -2,7 +2,7 @@
 #define CUDA_IMG_PROC_CONV_H
 
 #define MAX_PSF_ELEMS 8192
-#define EPS 1e-12f
+#define EPS 1e-12
 
 #ifdef __CUDACC__
   #define HW __host__ __device__ inline

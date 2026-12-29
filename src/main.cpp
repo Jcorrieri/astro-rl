@@ -125,7 +125,7 @@ bool run_unit_test(
     int height
 ) {
     Array2D unit_ref = load_image(unit_path);
-    if (unit_ref.w != width && unit_ref.h != height) {
+    if (unit_ref.w != width || unit_ref.h != height) {
         std::printf("Supplied reference dimensions do not match source.\n");
         return false;
     }
@@ -231,9 +231,9 @@ int main(int argc, char** argv)
     ctx.result_to_host(out.data());
 
     std::string stem = std::filesystem::path{config.image_path}.stem().string();
-    auto out_path = std::filesystem::path("data") / (stem + "_deconvolved.pgm");
+    auto out_path = std::filesystem::path("data") / (stem + "_out.fits");
 
-    save_pgm(out_path.string(), img.w, img.h, out, img.maxval);
+    save_fits(out_path.string(), out, img.w, img.h);
 
     std::printf("[INFO] Output saved at: %s\n", out_path.string().c_str());
 

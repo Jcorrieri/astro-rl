@@ -10,6 +10,6 @@ rl_deconv
 data/*.pgm
 data/*.npy
 data/[^(nebula_01|stars|pillars)]*.jpg
-data/*.fits
+data/[^(M51)]*.fits
 *.csv
 compile_commands.json

@@ -3,7 +3,7 @@
 
 #include <cstddef>
 
-#define MAX_TOL 1e-4f
+#define MAX_TOL 1e-4
 
 double verify_rl(const float* got, const double* ref, std::size_t size);
 

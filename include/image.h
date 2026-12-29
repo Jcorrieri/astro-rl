@@ -12,7 +12,12 @@ struct Array2D {
 
 Array2D load_image(const std::string& path);
 
-void save_fits();
+void save_fits(
+    const std::string& path,
+    const std::vector<float>& pixels,
+    long width, long height
+);
+
 void save_pgm(
     const std::string& path,
     int width, int height,
