@@ -1,10 +1,6 @@
 # Astro RL (Richardson-Lucy)
 
-I extended a class project to benchmark GPU-accelerated [Richardson-Lucy Deconvolution](https://www.strollswithmydog.com/richardson-lucy-algorithm/).
-Alongside several refactors, I added basic support for
-[FITS (Flexible Image Transport System)](https://science.data.nasa.gov/fits).
-All commits in this repository are my own. [REPORT.pdf](REPORT.pdf) describes the original
-contributions and analysis. 
+Astro-RL is a C++20/CUDA test bench for GPU-accelerated astronomical image restoration using [Richardson-Lucy Deconvolution](https://www.strollswithmydog.com/richardson-lucy-algorithm/). It supports [FITS (Flexible Image Transport System)](https://science.data.nasa.gov/fits) image processing, synthetic observation generation, numerical verification, and performance benchmarking.
 
 
 ## Quick Start
@@ -107,7 +103,7 @@ The [timing log](logs/timing.log) records two runs on an NVIDIA T4 in Google Col
 Both used 30 iterations and a 15 × 15 Gaussian PSF with the generator's default σ of 2 pixels.
 
 Build with `make ARCH=sm_75` for the T4. The following commands regenerate both inputs
-and run the SciPy check and GPU benchmark together.
+and run the GPU benchmarks.
 
 JPG/PGM:
 ```bash
