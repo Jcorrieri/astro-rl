@@ -1,8 +1,11 @@
 # Astro RL (Richardson-Lucy)
 
-This is a personal extension of a class project which serves as a test bench for GPU-accelerated Richardson-Lucy deconvolution. 
-Aside from several code refactors, I have introduced basic [FITS (Flexible Image Transport System)](https://science.data.nasa.gov/fits) support.
-All commits in this repository are my own, and the provided `REPORT.pdf` breaks down the original contributions and analysis. 
+I extended a class project to benchmark GPU-accelerated [Richardson-Lucy Deconvolution](https://www.strollswithmydog.com/richardson-lucy-algorithm/).
+Alongside several refactors, I added basic support for
+[FITS (Flexible Image Transport System)](https://science.data.nasa.gov/fits).
+All commits in this repository are my own. [REPORT.pdf](REPORT.pdf) describes the original
+contributions and analysis. 
+
 
 ## Quick Start
 
@@ -13,17 +16,13 @@ You can access a read-only notebook for use with a GPU-enabled session in
 
 ### System Requirements
 
-A C++20 CUDA compiler (nvcc).\
-An NVIDIA GPU. The Makefile defaults to `ARCH=sm_86`. To rebuild for a different NVIDIA GPU, pass your 
-[compute capability](https://developer.nvidia.com/cuda/gpus) in as a compilation flag.
+I tested the project on Ubuntu 24.04. Building requires `nvcc` and a C++20 host compiler.
+Running the GPU kernels requires an NVIDIA GPU and a compatible driver.
 
-e.g., 
-```bash
-make ARCH=sm_75
-```
-
-This project was compiled and tested on Ubuntu 24.04 only. Compilation should work on 
-most POSIX-compliant systems, but windows support has not been tested.
+The Makefile defaults to `ARCH=sm_86`. Check your GPU's
+[compute capability](https://developer.nvidia.com/cuda/gpus) before building.
+For example, use `make ARCH=sm_75` for compute capability 7.5 (NVIDIA T4).
+When switching targets, run `make clean` first because Make does not track changes to `ARCH`.
 
 ### Environment Setup
 
@@ -40,7 +39,19 @@ make
 In each new shell, run `conda activate astro-rl` before building or running the project.
 For GPUs other than the default `sm_86` target, set `ARCH` as described under System Requirements.
 
-#### Dependencies
+### Local Quick Start with FITS
+
+The generator scales the M51 image to `[0, 1]` and blurs it with a Gaussian point spread
+function (PSF) to simulate an observation. The solver saves the restored image as a
+32-bit floating-point FITS file in `data/`. The viewer displays both images side by side.
+
+```bash
+python scripts/gen_data.py data/M51.fits --img-type fits
+./rl_deconv data/M51_obs.fits data/M51_psf.npy
+python scripts/viewer.py data/M51_obs.fits data/M51_obs_out.fits
+```
+
+### Dependencies
 
 **C++ and CUDA**
 
@@ -60,16 +71,54 @@ For GPUs other than the default `sm_86` target, set `ARCH` as described under Sy
 - Matplotlib displays images in `scripts/viewer.py`.
 - SciPy provides the 2D convolution used to generate reference solutions for correctness tests.
 
-#### Building without Conda
+### Building without Conda
 
 The Makefile looks for CCfits and CFITSIO headers in `$(PREFIX)/include` and libraries in
 `$(PREFIX)/lib`. It defaults to `PREFIX=$(CONDA_PREFIX)`. For a system installation under
 `/usr/local`, run `make PREFIX=/usr/local`.
 
-## GPU benchmark and FP64 numerical verification
+## SciPy Correctness Test
+
+Generate a blurred observation, its PSF, and a SciPy reference for each sample JPEG.
+Run the following from the repository root in Bash.
 
 ```bash
+for image in nebula_01 pillars stars; do
+    python scripts/gen_data.py "data/${image}.jpg" --solve
+    ./rl_deconv "data/${image}_obs.pgm" "data/${image}_psf.npy" --unit "data/${image}_ref.npy"
+done
+```
+
+`--unit` compares the C++ CPU solver with the SciPy reference in FP64. Both run 30 iterations
+by default. The reference uses `scipy.signal.convolve2d` with symmetric boundaries.
+The check passes when the relative L2 error is below `1e-4`.
+
+| Image | C++ FP64 vs. SciPy relative L2 error |
+| --- | ---: |
+| `nebula_01` | 2.528293e-15 |
+| `pillars` | 2.523227e-15 |
+| `stars` | 2.579154e-15 |
+
+The CLI prints `VERIFY UNIT PASSED` before running the optimized GPU solver. 
+
+## GPU Benchmark
+
+The [timing log](logs/timing.log) records two runs on an NVIDIA T4 in Google Colab.
+Both used 30 iterations and a 15 × 15 Gaussian PSF with the generator's default σ of 2 pixels.
+
+Build with `make ARCH=sm_75` for the T4. The following commands regenerate both inputs
+and run the SciPy check and GPU benchmark together.
+
+JPG/PGM:
+```bash
+python scripts/gen_data.py data/nebula_01.jpg
 ./rl_deconv data/nebula_01_obs.pgm data/nebula_01_psf.npy --benchmark
+```
+
+FITS:
+```bash
+python scripts/gen_data.py data/M51.fits --img-type fits
+./rl_deconv data/M51_obs.fits data/M51_psf.npy --benchmark
 ```
 
 `--benchmark` runs both GPU paths and checks each result against the C++ FP64 CPU
@@ -78,61 +127,25 @@ before each run. CUDA events time the iteration loop. The input and output trans
 estimate reset, and CPU reference calculation occur outside the timing interval.
 The reported speedup divides the baseline median by the optimized median.
 
+Times are medians for all 30 iterations. Each error is the relative L2 error of the FP32
+GPU result against the FP64 CPU result.
+
 | Image (px) | Baseline (ms) | Optimized (ms) | Speedup | Baseline error | Optimized error |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `nebula_01` (450 × 450) | 18.0795 | 4.8867 | 3.70× | 1.548958e-06 | 1.548958e-06 |
-| `pillars` (1023 × 646) | 35.2102 | 16.7883 | 2.10× | 1.516105e-06 | 1.516105e-06 |
-| `stars` (735 × 750) | 29.1427 | 14.0687 | 2.07× | 1.486171e-06 | 1.486171e-06 |
-
-## SciPy correctness test
-
-```bash
-./rl_deconv data/nebula_01_obs.pgm data/nebula_01_obs.npy --unit data/nebula_01_ref.npy
-```
-
-`--unit` compares the C++ FP64 solver with the FP64 reference generated by
-`gen_data.py --solve` using `scipy.signal.convolve2d` with symmetric boundaries. 
-
-| Image | C++ FP64 vs. SciPy relative L2 error |
-| --- | ---: |
-| `nebula_01` | 0.000000e+00 |
-| `pillars` | 0.000000e+00 |
-| `stars` | 0.000000e+00 |
-
-## FITS Support
-
-This project has basic support for synthetically generated image observations given FITS files.
-
-```
-$ python ./scripts/gen_data.py ./data/M51.fits --img-type fits
-```
-
-The output files can then be used in the C++/CUDA application:
-
-```
-$ ./rl_deconv ./data/M51_obs.fits ./data/M51_psf.npy
-```
-
-### Output Format
-
-While this project primarily serves as a GPU optimization benchmark, the result of the 
-deconvolution is saved as a fits file, e.g., `./data/M51_obs_out.fits`.
-
-Any two fits files can be viewed and compared using:
-
-```
-$ ./scripts/viewer.py ./data/M51_obs.fits ./data/M51_obs_out.fits
-```
+| `nebula_01` (450 × 450) | 18.3386 | 5.2764 | 3.48× | 1.717284e-06 | 1.717284e-06 |
+| `M51` (512 × 512) | 16.7152 | 6.5889 | 2.54× | 1.568362e-06 | 1.568362e-06 |
 
 ## Limitations
 
-- FITS images are normalized using min-max scaling to a \[0,1\] range to remove negative values, changing the intensity
-scale from the original data.
-- Only centered (odd-width), spatially-invariant PSFs have been tested, specifically a symmetric Gaussian blur.
-- Benchmarks and verification were run without added Poisson noise, though the feature is supported.
-- Partial file loading is not yet implemented, and the kernels each require three buffers for working with the source image, making 
-the workload memory-intensive. This restricts the size of supported images. 
+- The Python generator rescales FITS intensities to `[0, 1]` before blurring, changing the
+  original intensity scale. The C++ loader preserves the input scale and requires a 2D
+  primary image with nonnegative pixels.
+- Testing has covered only centered, odd-width Gaussian PSFs that are constant across the image.
+- Benchmarks and verification used the generator's default settings without added Poisson noise.
+  Use `--add-noise` to simulate Poisson noise.
+- The solver loads the full image and uses three full-size GPU image buffers, limiting the
+  image size that fits in GPU memory.
 
 ## Future Work
 
-See the Project Scope issue.
+See the [Project Scope issue](https://github.com/Jcorrieri/astro-rl/issues/1).

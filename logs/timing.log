@@ -1,8 +1,11 @@
+Google Colab | NVIDIA T4 | 30 iterations | 15 x 15 PSF
+
 === BENCHMARK nebula_01 ===
 [INFO] Parameters:
 	Image Size: (450, 450), PSF size: (15, 15), Iters: 30
-[DEBUG] VERIFY BASELINE PASSED | diff: 1.548958e-06, tol: 1.000000e-04
-[DEBUG] VERIFY OPTIMIZED PASSED | diff: 1.548958e-06, tol: 1.000000e-04
+[DEBUG] VERIFY UNIT PASSED | diff: 2.538540e-08, tol: 1.000000e-04
+[DEBUG] VERIFY BASELINE PASSED | diff: 1.717284e-06, tol: 1.000000e-04
+[DEBUG] VERIFY OPTIMIZED PASSED | diff: 1.717284e-06, tol: 1.000000e-04
 
 ================ BENCHMARK RESULTS ================
   RL iterations:    30
@@ -11,22 +14,23 @@
 ---------------------------------------------------
   Metric                     Baseline    Optimized
 ---------------------------------------------------
-  Min (ms)                    10.4774       4.4955
-  Max (ms)                    18.0838       5.0217
-  Mean (ms)                   16.5697       4.7715
-  Median (ms)                 18.0795       4.8867
-  Median/iter (ms)             0.6027       0.1629
+  Min (ms)                    11.0720       5.0142
+  Max (ms)                    18.9512       5.3891
+  Mean (ms)                   15.7269       5.2540
+  Median (ms)                 18.3386       5.2764
+  Median/iter (ms)             0.6113       0.1759
 ---------------------------------------------------
-  Speedup (median): 3.70x
+  Speedup (median): 3.48x
 ===================================================
 
-[INFO] Output saved at: data/nebula_01_obs_deconvolved.pgm
+[INFO] Output saved at: data/nebula_01_obs_out.fits
 
-=== BENCHMARK pillars ===
+=== BENCHMARK M51 ===
 [INFO] Parameters:
-	Image Size: (1023, 646), PSF size: (15, 15), Iters: 30
-[DEBUG] VERIFY BASELINE PASSED | diff: 1.516105e-06, tol: 1.000000e-04
-[DEBUG] VERIFY OPTIMIZED PASSED | diff: 1.516105e-06, tol: 1.000000e-04
+	Image Size: (512, 512), PSF size: (15, 15), Iters: 30
+[DEBUG] VERIFY UNIT PASSED | diff: 2.473735e-08, tol: 1.000000e-04
+[DEBUG] VERIFY BASELINE PASSED | diff: 1.568362e-06, tol: 1.000000e-04
+[DEBUG] VERIFY OPTIMIZED PASSED | diff: 1.568362e-06, tol: 1.000000e-04
 
 ================ BENCHMARK RESULTS ================
   RL iterations:    30
@@ -35,37 +39,13 @@
 ---------------------------------------------------
   Metric                     Baseline    Optimized
 ---------------------------------------------------
-  Min (ms)                    34.5168      15.2388
-  Max (ms)                    35.2369      17.3663
-  Mean (ms)                   35.0285      16.4203
-  Median (ms)                 35.2102      16.7883
-  Median/iter (ms)             1.1737       0.5596
+  Min (ms)                    13.8158       6.2684
+  Max (ms)                    18.6125       6.6253
+  Mean (ms)                   16.3216       6.5202
+  Median (ms)                 16.7152       6.5889
+  Median/iter (ms)             0.5572       0.2196
 ---------------------------------------------------
-  Speedup (median): 2.10x
+  Speedup (median): 2.54x
 ===================================================
 
-[INFO] Output saved at: data/pillars_obs_deconvolved.pgm
-
-=== BENCHMARK stars ===
-[INFO] Parameters:
-	Image Size: (735, 750), PSF size: (15, 15), Iters: 30
-[DEBUG] VERIFY BASELINE PASSED | diff: 1.486171e-06, tol: 1.000000e-04
-[DEBUG] VERIFY OPTIMIZED PASSED | diff: 1.486171e-06, tol: 1.000000e-04
-
-================ BENCHMARK RESULTS ================
-  RL iterations:    30
-  Warmup runs:      5
-  Benchmark runs:   10
----------------------------------------------------
-  Metric                     Baseline    Optimized
----------------------------------------------------
-  Min (ms)                    28.4802      14.0142
-  Max (ms)                    42.2297      14.0797
-  Mean (ms)                   30.4230      14.0513
-  Median (ms)                 29.1427      14.0687
-  Median/iter (ms)             0.9714       0.4690
----------------------------------------------------
-  Speedup (median): 2.07x
-===================================================
-
-[INFO] Output saved at: data/stars_obs_deconvolved.pgm
+[INFO] Output saved at: data/M51_obs_out.fits
