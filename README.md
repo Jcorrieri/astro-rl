@@ -12,13 +12,12 @@ You can access a read-only notebook for use with a GPU-enabled session in
 
 ### System Requirements
 
-I tested the project on Ubuntu 24.04. Building requires `nvcc` and a C++20 host compiler.
-Running the GPU kernels requires an NVIDIA GPU and a compatible driver.
+- NVCC and a C++20 host compiler
+- An NVIDIA GPU for the GPU kernels
+- Linux OS (Tested on Ubuntu 24.04)
 
-The Makefile defaults to `ARCH=sm_86`. Check your GPU's
-[compute capability](https://developer.nvidia.com/cuda/gpus) before building.
-For example, use `make ARCH=sm_75` for compute capability 7.5 (NVIDIA T4).
-When switching targets, run `make clean` first because Make does not track changes to `ARCH`.
+The Makefile defaults to `ARCH=sm_86`, but this can be changed using `make clean && make ARCH=sm_XX`. \
+Check your GPU's [compute capability](https://developer.nvidia.com/cuda/gpus) before building.
 
 ### Environment Setup
 
@@ -31,9 +30,6 @@ conda create -n astro-rl --override-channels -c conda-forge \
 conda activate astro-rl
 make
 ```
-
-In each new shell, run `conda activate astro-rl` before building or running the project.
-For GPUs other than the default `sm_86` target, set `ARCH` as described under System Requirements.
 
 ### Local Quick Start with FITS
 
@@ -75,14 +71,12 @@ The Makefile looks for CCfits and CFITSIO headers in `$(PREFIX)/include` and lib
 
 ## SciPy Correctness Test
 
-Generate a blurred observation, its PSF, and a SciPy reference for each sample JPEG.
-Run the following from the repository root in Bash.
+Generate a blurred observation, its PSF, and a SciPy reference for a sample JPEG.
+Run the following from the repository root in Bash:
 
 ```bash
-for image in nebula_01 pillars stars; do
-    python scripts/gen_data.py "data/${image}.jpg" --solve
-    ./rl_deconv "data/${image}_obs.pgm" "data/${image}_psf.npy" --unit "data/${image}_ref.npy"
-done
+python scripts/gen_data.py "data/nebula_01.jpg" --solve
+./rl_deconv "data/nebula_01_obs.pgm" "data/nebula_01_psf.npy" --unit "data/nebula_01_ref.npy"
 ```
 
 `--unit` compares the C++ CPU solver with the SciPy reference in FP64. Both run 30 iterations
@@ -119,7 +113,7 @@ python scripts/gen_data.py data/M51.fits --img-type fits
 
 `--benchmark` runs both GPU paths and checks each result against the C++ FP64 CPU
 output. Each path gets five warmup runs and ten timed runs, with the estimate reset
-before each run. CUDA events time the iteration loop. The input and output transfers,
+before each run. CUDA events time the iteration loop and data transfers,
 estimate reset, and CPU reference calculation occur outside the timing interval.
 The reported speedup divides the baseline median by the optimized median.
 
